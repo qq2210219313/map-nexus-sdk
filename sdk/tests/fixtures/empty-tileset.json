@@ -1,0 +1,13 @@
+{
+  "asset": {
+    "version": "1.0"
+  },
+  "geometricError": 1,
+  "root": {
+    "boundingVolume": {
+      "box": [0, 0, 0, 100, 0, 0, 0, 100, 0, 0, 0, 100]
+    },
+    "geometricError": 0,
+    "refine": "REPLACE"
+  }
+}

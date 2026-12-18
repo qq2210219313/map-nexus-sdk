@@ -1,0 +1,66 @@
+{
+  "name": "xingshu-sdk",
+  "version": "0.1.0",
+  "description": "星枢 Cesium SDK：面向业务的 Cesium 场景封装（图层、实体、拾取、场景同步）",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./all": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.all.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.all.cjs"
+      }
+    },
+    "./browser": "./dist/index.iife.js",
+    "./widgets.css": "./cesium-static/Widgets/widgets.css",
+    "./cesium-static/*": "./cesium-static/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "cesium-static",
+    "README.md"
+  ],
+  "dependencies": {
+    "cesium": "1.148.1"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.0",
+    "tsup": "8.5.1",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "verify": "node scripts/verify-m0.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "smoke:packaging": "node scripts/smoke-browser.mjs",
+    "smoke:core": "node scripts/smoke-core.mjs",
+    "benchmark": "node scripts/smoke-benchmark.mjs",
+    "benchmark:real": "node scripts/smoke-benchmark.mjs --require-real",
+    "test:browser": "node scripts/smoke-browser.mjs && node scripts/smoke-core.mjs",
+    "test:all": "node scripts/test-all.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "sideEffects": false,
+  "license": "UNLICENSED"
+}

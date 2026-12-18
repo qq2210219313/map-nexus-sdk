@@ -1,0 +1,7 @@
+node_modules/
+**/node_modules/
+**/dist/
+sdk/cesium-static/
+**/artifacts/
+*.log
+.DS_Store

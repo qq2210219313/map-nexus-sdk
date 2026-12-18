@@ -1,0 +1,22 @@
+{
+  "name": "xingshu-sdk-demo",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "typecheck": "tsc --noEmit",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "xingshu-sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "playwright-core": "1.66.0",
+    "typescript": "5.9.3",
+    "vite": "8.4.4"
+  }
+}

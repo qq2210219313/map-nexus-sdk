@@ -1,0 +1,5 @@
+packages:
+  - sdk
+  - demo
+allowBuilds:
+  esbuild: true

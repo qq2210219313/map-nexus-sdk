@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>星枢 SDK 打包验收 · ESM 自包含入口</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/cesium-static/Widgets/widgets.css" />
+    <style>
+      html,
+      body,
+      #cesiumContainer {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="cesiumContainer"></div>
+    <script type="module">
+      // 浏览器测试页面使用自包含入口（Cesium 已内联）；工程化项目使用包默认入口
+      import { createViewer } from '/dist/index.all.mjs'
+      window.viewer = createViewer('cesiumContainer')
+    </script>
+  </body>
+</html>

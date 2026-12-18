@@ -1,0 +1,23 @@
+{
+  "name": "xingshu-workspace",
+  "private": true,
+  "version": "0.1.0",
+  "description": "星枢 Cesium SDK 工作区：sdk（npm 包） + demo（Vite 演示工程）",
+  "scripts": {
+    "dev": "node scripts/workspace.mjs dev",
+    "build": "node scripts/workspace.mjs build",
+    "build:sdk": "node scripts/workspace.mjs build:sdk",
+    "build:demo": "node scripts/workspace.mjs build:demo",
+    "preview": "node scripts/workspace.mjs preview",
+    "typecheck": "node scripts/workspace.mjs typecheck",
+    "test": "node scripts/workspace.mjs test",
+    "test:sdk": "node scripts/workspace.mjs test:sdk",
+    "test:demo": "node scripts/workspace.mjs test:demo",
+    "test:all": "node scripts/workspace.mjs test:all",
+    "benchmark": "node scripts/workspace.mjs benchmark",
+    "benchmark:real": "node scripts/workspace.mjs benchmark:real"
+  },
+  "engines": {
+    "node": ">=20.19"
+  }
+}

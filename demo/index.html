@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>星枢 Cesium SDK · Demo</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <div>
+            <h1>星枢 Cesium SDK</h1>
+            <p>图层 · 实体 · 拾取 · 双图场景同步 Demo</p>
+          </div>
+        </div>
+        <div class="topbar-meta">
+          <span id="status-text" class="status-text">初始化中…</span>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <aside class="sidebar">
+          <section class="card">
+            <div class="card-head">
+              <h2>图层</h2>
+              <span id="layer-count" class="muted"></span>
+            </div>
+            <div id="layer-list" class="list"></div>
+            <label class="cluster-toggle" title="使用 Cesium EntityCluster 聚合当前主图层的点、图标和标牌">
+              <input id="toggle-cluster" type="checkbox" />
+              <span>主图层开启聚合</span>
+            </label>
+            <div class="inline-form">
+              <input id="layer-name" type="text" placeholder="新图层名称" maxlength="32" />
+              <button id="btn-add-layer" class="btn btn-primary" type="button">新增图层</button>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2>添加对象</h2>
+              <span class="muted">默认进入主图层</span>
+            </div>
+            <div class="btn-grid">
+              <button id="btn-add-point" class="btn" type="button">点</button>
+              <button id="btn-add-polyline" class="btn" type="button">线</button>
+              <button id="btn-add-polygon" class="btn" type="button">面</button>
+              <button id="btn-add-label" class="btn" type="button">标牌</button>
+              <button id="btn-add-billboard" class="btn" type="button">图标</button>
+              <button id="btn-add-box" class="btn" type="button">几何体</button>
+            </div>
+            <button id="btn-clear-layer" class="btn btn-danger btn-block" type="button">清空主图层对象</button>
+          </section>
+
+          <section class="card card-grow">
+            <div class="card-head">
+              <h2>对象列表</h2>
+              <span id="object-count" class="muted">0</span>
+            </div>
+            <div id="object-list" class="list object-list"></div>
+          </section>
+        </aside>
+
+        <section class="maps">
+          <div class="map-pane">
+            <div id="mapA" class="map"></div>
+            <div class="map-badge">端 A · 操作端</div>
+            <div class="map-hint">点击地图上的对象查看拾取结果</div>
+          </div>
+          <div class="map-pane">
+            <div id="mapB" class="map"></div>
+            <div class="map-badge map-badge-b">端 B · 同步端</div>
+            <div class="map-hint">通过 onChange → applyChange 实时同步</div>
+          </div>
+        </section>
+
+        <aside class="sidebar sidebar-right">
+          <section class="card">
+            <div class="card-head">
+              <h2>拾取信息</h2>
+            </div>
+            <div id="pick-info" class="pick-info muted">在 A 图或 B 图上点击对象</div>
+          </section>
+          <section class="card card-grow">
+            <div class="card-head">
+              <h2>同步变更</h2>
+              <span class="muted">已应用 <strong id="sync-count">0</strong> 条</span>
+            </div>
+            <div class="sync-note">相机不同步；点击“定位”时本 Demo 会同时设置两端相机。</div>
+            <div id="sync-log" class="sync-log"></div>
+          </section>
+        </aside>
+      </main>
+
+      <div id="loading" class="loading">
+        <div class="spinner"></div>
+        <span>正在加载 Cesium 与示例场景…</span>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
