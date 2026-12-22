@@ -48,6 +48,10 @@ function demoSmoke() {
   run('Demo 浏览器冒烟', ['scripts/smoke.mjs'], demoDir)
 }
 
+function demoCheckInit() {
+  run('Demo 初始化地图向导验收', ['scripts/check-init.mjs'], demoDir)
+}
+
 function benchmark() {
   run('性能基准（5000 实体）', ['scripts/smoke-benchmark.mjs'], sdkDir)
 }
@@ -109,11 +113,17 @@ switch (task) {
     sdkBuild()
     demoBuild()
     demoSmoke()
+    demoCheckInit()
     break
   case 'test:all':
     sdkTestAll()
     demoBuild()
     demoSmoke()
+    demoCheckInit()
+    break
+  case 'check:init':
+    ensureDemoBuilt()
+    demoCheckInit()
     break
   case 'benchmark':
     ensureSdkBuilt()
@@ -126,7 +136,7 @@ switch (task) {
   default:
     console.error(`未知任务: ${String(task)}`)
     console.error(
-      '可用任务: dev | build | build:sdk | build:demo | preview | typecheck | test | test:sdk | test:demo | test:all | benchmark | benchmark:real',
+      '可用任务: dev | build | build:sdk | build:demo | preview | typecheck | test | test:sdk | test:demo | test:all | check:init | benchmark | benchmark:real',
     )
     process.exit(1)
 }

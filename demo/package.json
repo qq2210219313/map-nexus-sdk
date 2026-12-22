@@ -8,9 +8,21 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "typecheck": "tsc --noEmit",
-    "smoke": "node scripts/smoke.mjs"
+    "generate:model": "node scripts/generate-model.mjs",
+    "generate:imagery": "node scripts/generate-imagery.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "check:init": "node scripts/check-init.mjs"
   },
   "dependencies": {
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/theme-one-dark": "^6.1.3",
+    "@codemirror/view": "^6.44.3",
+    "@lezer/common": "1.5.7",
+    "@lezer/javascript": "1.5.8",
+    "cesium": "1.148.1",
+    "codemirror": "^6.0.2",
     "xingshu-sdk": "workspace:*"
   },
   "devDependencies": {

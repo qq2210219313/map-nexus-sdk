@@ -1,0 +1,263 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "xingshu-sdk-demo / generate-model.mjs",
+    "copyright": "Xingshu SDK Demo. Generated in-repo; free to reuse."
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "name": "SignalBeacon",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "SignalBeacon",
+      "mesh": 0
+    }
+  ],
+  "meshes": [
+    {
+      "name": "SignalBeacon",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1
+          },
+          "indices": 2,
+          "material": 0,
+          "mode": 4
+        },
+        {
+          "attributes": {
+            "POSITION": 3,
+            "NORMAL": 4
+          },
+          "indices": 5,
+          "material": 1,
+          "mode": 4
+        },
+        {
+          "attributes": {
+            "POSITION": 6,
+            "NORMAL": 7
+          },
+          "indices": 8,
+          "material": 2,
+          "mode": 4
+        }
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "name": "AmethystCore",
+      "doubleSided": true,
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.43,
+          0.29,
+          0.96,
+          1
+        ],
+        "metallicFactor": 0.55,
+        "roughnessFactor": 0.24
+      },
+      "emissiveFactor": [
+        0.075,
+        0.035,
+        0.3
+      ]
+    },
+    {
+      "name": "CyanEnergyRing",
+      "doubleSided": true,
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.16,
+          0.84,
+          1,
+          1
+        ],
+        "metallicFactor": 0.65,
+        "roughnessFactor": 0.2
+      },
+      "emissiveFactor": [
+        0.025,
+        0.36,
+        0.52
+      ]
+    },
+    {
+      "name": "GoldenShards",
+      "doubleSided": true,
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          1,
+          0.63,
+          0.24,
+          1
+        ],
+        "metallicFactor": 0.6,
+        "roughnessFactor": 0.26
+      },
+      "emissiveFactor": [
+        0.25,
+        0.105,
+        0.015
+      ]
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 72,
+      "type": "VEC3",
+      "min": [
+        -0.9200000166893005,
+        -2.630000114440918,
+        -0.9200000166893005
+      ],
+      "max": [
+        0.9200000166893005,
+        3.069999933242798,
+        0.9200000166893005
+      ]
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 72,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5123,
+      "count": 72,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 657,
+      "type": "VEC3",
+      "min": [
+        -1.8949999809265137,
+        0.07500000298023224,
+        -1.8949999809265137
+      ],
+      "max": [
+        1.8949999809265137,
+        0.22499999403953552,
+        1.8949999809265137
+      ]
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5126,
+      "count": 657,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 5,
+      "componentType": 5123,
+      "count": 3456,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 6,
+      "componentType": 5126,
+      "count": 96,
+      "type": "VEC3",
+      "min": [
+        -2.049999952316284,
+        -0.28999999165534973,
+        -2.049999952316284
+      ],
+      "max": [
+        2.049999952316284,
+        0.5899999737739563,
+        2.049999952316284
+      ]
+    },
+    {
+      "bufferView": 7,
+      "componentType": 5126,
+      "count": 96,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 8,
+      "componentType": 5123,
+      "count": 96,
+      "type": "SCALAR"
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 864,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 864,
+      "byteLength": 864,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 1728,
+      "byteLength": 144,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 1872,
+      "byteLength": 7884,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 9756,
+      "byteLength": 7884,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 17640,
+      "byteLength": 6912,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 24552,
+      "byteLength": 1152,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 25704,
+      "byteLength": 1152,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 26856,
+      "byteLength": 192,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "signal-beacon.bin",
+      "byteLength": 27048
+    }
+  ]
+}

@@ -15,7 +15,7 @@
 |---|---|
 | `map.layer` | 图层增删、主图层、显隐、重命名、`meta`、排序（仅列表顺序）、清空、级联删除、跨图层移动、聚合（EntityCluster） |
 | `map.entity` | `point` / `polyline` / `polygon` / `billboard` / `label` / `model` / `box` / `cylinder` / `ellipse` / `ellipsoid` / `corridor` / `rectangle` / `wall` / `polylineVolume` / `plane` / `path` / `particleSystem`（`particle` 为别名） |
-| `map.primitive` | `point` / `polyline` / `billboard` / `polygon` / `box` / `cylinder` / `ellipse` / `ellipsoid` / `corridor` / `rectangle` / `wall` / `polylineVolume`（不支持 `model`） |
+| `map.primitive` | `point` / `polyline` / `billboard` / `label` / `model` / `polygon` / `box` / `cylinder` / `ellipse` / `ellipsoid` / `corridor` / `rectangle` / `wall` / `polylineVolume` / `plane` / `path` / `particleSystem`（`particle` 为别名），已与 entity 的原生 Cesium 图形类型对齐 |
 | `map.tileset` | 3D Tiles / 倾斜摄影，绑定图层，支持 `add/update/remove/get/list/setSelfVisible/changeLayer` 与 `ready` / `error` 事件 |
 | `map.dataSource` | `geojson` / `czml` / `kml` 数据源，绑定图层，支持源配置 `add/update/remove`；生成要素可 `getFeature/listFeatures` 查询、参与 `pick`，并支持单要素显隐/重命名/移除及同步 |
 | `map.mouseEvent` | `leftClick` / `rightClick` / `move` 订阅、`pick`（返回注册表对象与 DataSource 生成要素） |
@@ -90,6 +90,28 @@ import { createMap } from 'xingshu-sdk/all'
 4. 以上都失败则抛出带说明的错误
 
 包根的 `cesium-static/` 内包含 `Workers/`、`Assets/`、`ThirdParty/`、`Widgets/`、Cesium `LICENSE.md` 和 `manifest.json`。Cesium 为 Apache-2.0 许可，分发时请保留许可证文件。
+
+### 默认只显示地图画布（隐藏 Cesium 内置 UI）
+
+`createMap()` / `createViewer()` 默认关闭全部 Cesium 官方控件：动画、时间线、底图选择、搜索、主页、场景模式、导航帮助、全屏、信息框、选中指示器均不显示；Cesium ion Logo、数据署名及其弹层也不会出现在 DOM 中，地图容器内只保留画布和必要的包裹节点。空工具条、空版权栏在创建后即被移除，销毁 Viewer 时会自动还原以保证 Cesium 正常释放资源。
+
+需要某个内置能力时，通过 `viewerOptions` 显式开启（未开启的保持隐藏）：
+
+```ts
+await createMap({
+  container: 'cesiumContainer',
+  viewerOptions: {
+    homeButton: true,             // 恢复主页按钮
+    geocoder: true,               // 恢复搜索框
+    animation: true,              // 恢复动画控件
+    timeline: true,               // 恢复时间线
+    creditContainer: 'credits',   // 把版权信息（Cesium ion Logo / 数据署名）展示到指定容器
+    // creditViewport: 'credits-popup', // 可选：署名弹层的容器；不传时按 Cesium 默认位置渲染
+  },
+})
+```
+
+> 默认隐藏版权信息不代表可以忽略署名义务，请按 Cesium 与数据提供方的许可要求在业务页面合适位置保留署名。
 
 ---
 
@@ -257,11 +279,17 @@ map.primitive.update(id, 'primitive:box', { style: { dimensions: { length: 1, wi
 
 ### Primitive 说明
 
+- 类型与 `entity` 对齐：新增 `label`、`model`、`plane`、`path`、`particleSystem`（`particle` 为别名），其中 `label` 使用 `LabelCollection`、`plane` 使用 `PlaneGeometry`、`model` 使用原生 `Cesium.Model.fromGltfAsync`
+- `model` 为异步加载：创建同步返回 id，加载成功触发 `primitive:ready`、失败触发 `primitive:error`（payload 含 `id`、`type`、`message`）；`update` 会按新的样式/位置重新加载
+- `path` / `particleSystem` 与 entity 版本一致，仅本地显示，不进入同步与 `exportState`；`primitive.particleSystem` 同样支持创建参数 `updateCallback` 与 `map.primitive.setParticleUpdateCallback`
+- `label` / `model` / `plane` 参与同步与快照；`primitive:path` 仍由 Cesium Entity PathGraphics 承载，`primitive:particleSystem` 为原生 `ParticleSystem`
 - 几何体支持填充与描边（`outline`）：`polygon`、`box`、`cylinder`、`ellipse`、`ellipsoid`、`corridor`、`rectangle`、`wall`、`polylineVolume`
+- 新增 `plane` 同样支持填充与描边；`label` 使用 `outlineColor` / `outlineWidth` 控制文字描边
 - 描边宽度 `outlineWidth` 暂不生效，由 Cesium 默认线宽渲染
 - 贴地：
   - `polyline`：`style.clampToGround = true`
   - `polygon` / `ellipse` / `corridor` / `rectangle`：`style.heightReference = 'clampToGround'`
+  - `billboard` / `label`：支持 `none` / `clampToGround` / `relativeToGround`（需要 collection 绑定 scene，已自动传入）
   - 贴地几何体不支持 `outline`；`relativeToGround` 不支持
   - `point`、`box`、`cylinder`、`ellipsoid`、`wall`、`polylineVolume` 不支持贴地
 - 仍不支持 `fill: false` 的纯描边模式；需要更完整效果时使用对应的 `entity` 类型
@@ -271,7 +299,7 @@ map.primitive.update(id, 'primitive:box', { style: { dimensions: { length: 1, wi
 - 内容模块：`layer`、`entity`、`primitive`、`tileset`、`dataSource`
 - 内容动作：`add`、`remove`、`update`、`layerChange`、`selfVisibleChange`、`batchAdd`、`batchRemove`
 - 图层动作：`add`、`remove`、`rename`、`visibilityChange`、`mainChange`、`clear`、`moveUp`、`moveDown`、`metaChange`、`clusteringChange`、`batchAdd`、`batchRemove`
-- 地图级：`imagery:add/remove/update/ready/error`、`terrain:change`、`skybox:change`、`lighting:change`、`postProcess:add/remove/update`、`camera:change`、`clock:change`、`tileset:add/remove/update/ready/error`、`dataSource:add/remove/update/ready/error/featureUpdate/featureRemove`、`map:importState`
+- 地图级：`imagery:add/remove/update/ready/error`、`terrain:change`、`skybox:change`、`lighting:change`、`postProcess:add/remove/update`、`camera:change`、`clock:change`、`tileset:add/remove/update/ready/error`、`primitive:ready/error`（仅 model 加载）、`dataSource:add/remove/update/ready/error/featureUpdate/featureRemove`、`map:importState`
 - `onAny` 不接收 `sceneEvent`、`mouseEvent`；`raw` 不触发管理事件
 - `sceneEvent`、`mouseEvent` 使用各自 Manager 的 `on/off`，不进入 `onAny` 和同步
 

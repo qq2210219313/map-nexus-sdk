@@ -539,7 +539,15 @@ export const POLYLINE_VOLUME_STYLE_KEYS = [
   'outlineWidth',
 ] as const
 
-const PLANE_STYLE_KEYS = ['dimensions', 'normal', 'color', 'outline', 'outlineColor', 'outlineWidth'] as const
+export const PLANE_STYLE_KEYS = [
+  'dimensions',
+  'normal',
+  'color',
+  'outline',
+  'outlineColor',
+  'outlineWidth',
+  'orientation',
+] as const
 
 export const PATH_STYLE_KEYS = [
   'width',
@@ -975,8 +983,10 @@ export const ENTITY_TYPE_DEFINITIONS: readonly ObjectTypeDefinition[] = [
         outlineColor: reader.color('outlineColor', Cesium.Color.BLACK),
         outlineWidth: reader.num('outlineWidth', { min: 0 }) ?? 1,
       }
-      entity.position = new Cesium.ConstantPositionProperty(requirePosition(descriptor))
+      const position = requirePosition(descriptor)
+      entity.position = new Cesium.ConstantPositionProperty(position)
       entity.plane = new Cesium.PlaneGraphics(options)
+      applyOrientation(entity, position, reader.orientation())
     },
   }),
   defineEntityType({

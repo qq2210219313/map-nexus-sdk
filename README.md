@@ -72,14 +72,15 @@ pnpm benchmark
 pnpm benchmark:real
 ```
 
-Demo 页面把“端 A（操作端）”和“端 B（同步端）”并排展示：在 A 端加图层、加对象、改显隐/删除/切主图层，B 端通过 `onChange → applyChange` 实时同步。参见 [demo/README.md](demo/README.md)。
+Demo 是四级目录的 Cesium Method Atlas：左侧按「分类 → 挂载模块 → 实体类型 → 方法」下钻，例如 `地图内容 → map.entity → map.entity.point → map.entity.point.add`；图层等扁平模块则直接到 `map.layer → map.layer.add`。目录第一项「地图核心」把「初始化地图」与「地图核心」合并为一个分类（包含 `createMap` 与 `map` 两个模块），其中 `createMap.init` 也是首次打开路由地址时的默认入口：4 个开箱预设、56 个末级字段逐项展示（createMap 5 个入口、MapConfig 5 个字段、Cesium.Viewer 48 个选项），40 个字段可视化可改，14 个实例注入字段明确标为代码接入；每项都有类型、默认值、说明和风险提示，并实时生成代码。配置 / 表单页会暂停地图渲染循环，应用成功后自动切到无业务对象的纯地球全景；从点等普通示例切回初始化地图时，会销毁旧 Viewer 并按当前已生效配置重建纯地球；校验、安全重建与失败恢复仍保留。Demo 的默认底图瓦片、高程与示例资源地址统一来自可编辑的 [demo/public/config.js](demo/public/config.js)。当前共 4 大分类、18 个模块、112 个方法条目（111 个可运行方法示例 + 1 个初始化向导）。每个普通方法都有独立代码、签名与返回值、覆盖场景、完整入参表（含嵌套字段、类型、必填与默认值）。中间栏头部提供「地图 / 表单 / 初始化」切换：地图模式铺满整个中间栏，点示例 `map.entity.point.add` 以 36 枚轨道信标、三层能量环、径向色散扫描线后处理展示 PointStyle 全 8 个字段与 9 个使用场景；表单模式展示带行号和语法着色的示例入参 JSON 以及入参结构表，并支持复制 JSON；初始化模式是配置向导。普通示例的右侧是可编辑的 CodeMirror 代码实验室，初始化模式为只读生成代码。目录顶部可按方法路径、字段或场景搜索。坐标选点、错误处理、还原、初始化向导专项验收与全量冒烟验证仍保留。参见 [demo/README.md](demo/README.md)。
 
 ## 测试
 
 ```bash
-pnpm test:all      # SDK 全量检查 + Demo 构建 + Demo 浏览器冒烟
+pnpm test:all      # SDK 全量检查 + Demo 构建 + Demo 浏览器冒烟 + 初始化向导专项验收
 pnpm test:sdk      # 仅 SDK：类型检查/单测/构建/产物校验/浏览器验收
-pnpm test:demo     # 构建 SDK + Demo + Demo 浏览器冒烟
+pnpm test:demo     # 构建 SDK + Demo + Demo 浏览器冒烟 + 初始化向导专项验收
+pnpm check:init    # 仅跑初始化向导专项验收（需先构建 demo/dist）
 pnpm benchmark     # 5000 混合实体 + 真实地形/3D Tiles 的创建/显隐/拾取/导出计时（地形不可用时回退椭球）
 pnpm benchmark:real # 同上，但要求真实地形与 3D Tiles 内容必须加载成功
 ```
@@ -99,10 +100,10 @@ const map = await createMap({
   cesiumBaseUrl: '/cesium-static/',
 })
 
-const layerId = map.layer.add({ name: '业务图层' })
+const layerId = map.layer.add({ name: '演示图层' })
 map.entity.point({
   layerId,
-  position: [116.391, 39.907, 0],
+  position: [0, 0, 0],
   style: { pixelSize: 12, color: '#4f8cff' },
 })
 ```

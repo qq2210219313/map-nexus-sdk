@@ -32,6 +32,20 @@ if (primitive) {
 const pointStyle: EntityStyleMap['entity:point'] = { pixelSize: 8 }
 void pointStyle
 
+map.primitive.label({ position: [0, 0, 0], style: { text: 'label' } })
+map.primitive.model({ position: [0, 0, 0], style: { uri: '/model.gltf' } })
+map.primitive.plane({ position: [0, 0, 0], style: { dimensions: { x: 1, y: 2 }, normal: { x: 0, y: 0, z: 1 } } })
+map.primitive.path({ samples: [{ time: '2026-01-01T00:00:00Z', position: [0, 0, 0] }], style: { width: 2 } })
+map.primitive.particleSystem({ position: [0, 0, 0], style: { image: '/particle.png' } })
+map.primitive.particle({ position: [0, 0, 0], style: { image: '/particle.png' } })
+map.primitive.update('label-1', 'primitive:label', { style: { text: 'updated', font: '16px sans-serif' } })
+map.primitive.update('model-1', 'primitive:model', { style: { uri: '/model.gltf', scale: 2 } })
+const primitiveLabel = map.primitive.get('label-1', 'primitive:label')
+if (primitiveLabel) {
+  const text: string = primitiveLabel.style.text
+  void text
+}
+
 type PointInfo = TypedEntityInfo<'entity:point'>
 declare const typedPoint: PointInfo
 const typedType: 'entity:point' = typedPoint.type

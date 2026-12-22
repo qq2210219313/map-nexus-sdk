@@ -240,6 +240,7 @@ export interface PlaneStyle {
   outline?: boolean
   outlineColor?: string
   outlineWidth?: number
+  orientation?: Orientation
 }
 
 export interface PathStyle {
@@ -249,7 +250,7 @@ export interface PathStyle {
   trailTime?: number
   resolution?: number
   distanceDisplayCondition?: DistanceDisplayConditionLike
-  /** 采样位置插值方式（仅 entity:path 本地轨迹） */
+  /** 采样位置插值方式（entity:path / primitive:path 本地轨迹） */
   interpolation?: PathInterpolation
 }
 
@@ -313,7 +314,7 @@ export interface EntityInfo<TStyle = Record<string, JsonValue>> {
   position?: LngLatHeight
   /** 线/面等使用的坐标序列 */
   positions?: LngLatHeight[]
-  /** 时间采样轨迹（仅 entity:path 本地使用，不参与同步） */
+  /** 时间采样轨迹（仅 path 本地使用，不参与同步） */
   samples?: TimePositionSample[]
   style: TStyle
   meta?: JsonValue
@@ -365,6 +366,11 @@ export interface EntityStyleMap {
   'primitive:rectangle': RectangleStyle
   'primitive:wall': WallStyle
   'primitive:polylineVolume': PolylineVolumeStyle
+  'primitive:label': LabelStyle
+  'primitive:model': ModelStyle
+  'primitive:plane': PlaneStyle
+  'primitive:path': PathStyle
+  'primitive:particleSystem': ParticleSystemStyle
 }
 
 export type EntityType = keyof EntityStyleMap
@@ -615,7 +621,7 @@ export interface CreateMapOptions {
   container: string | HTMLElement
   /** Cesium 静态资源目录 URL；不传则使用全局配置或自动推断 */
   cesiumBaseUrl?: string
-  /** 透传给 Cesium.Viewer 的选项 */
+  /** 透传给 Cesium.Viewer 的选项；默认关闭全部内置控件并把版权信息移出 DOM，可用这里同名选项覆盖 */
   viewerOptions?: ViewerConfig
   /** 实例标识，用于自动生成 id 前缀；同一协作场景内两端应不同 */
   clientId?: string

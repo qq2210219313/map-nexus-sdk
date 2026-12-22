@@ -198,26 +198,35 @@ export class EntityRegistry {
   }
 
   particleSystem(options: ParticleSystemCreateOptions): string {
+    return this.createParticleObject('entity:particleSystem', options)
+  }
+
+  particle(options: ParticleSystemCreateOptions): string {
+    return this.particleSystem(options)
+  }
+
+  /** @internal Primitive 入口的粒子创建（与 entity 版本共享 id 空间与回调能力） */
+  createPrimitiveParticleSystem(options: ParticleSystemCreateOptions): string {
+    return this.createParticleObject('primitive:particleSystem', options)
+  }
+
+  private createParticleObject(type: string, options: ParticleSystemCreateOptions): string {
     this.ctx.assertAlive()
     if (!options || typeof options !== 'object' || Array.isArray(options)) {
-      throw new TypeError('entity:particleSystem 创建参数必须是对象')
+      throw new TypeError(`${type} 创建参数必须是对象`)
     }
     const { updateCallback, ...createOptions } = options
     if (updateCallback !== undefined && typeof updateCallback !== 'function') {
-      throw new TypeError('entity:particleSystem.updateCallback 必须是函数')
+      throw new TypeError(`${type}.updateCallback 必须是函数`)
     }
     if (updateCallback) this.pendingParticleCallback = updateCallback
     try {
-      const id = this.createByType('entity:particleSystem', createOptions)
+      const id = this.createByType(type, createOptions)
       if (updateCallback) this.particleCallbacks.set(id, updateCallback)
       return id
     } finally {
       this.pendingParticleCallback = undefined
     }
-  }
-
-  particle(options: ParticleSystemCreateOptions): string {
-    return this.particleSystem(options)
   }
 
   /**
@@ -227,7 +236,10 @@ export class EntityRegistry {
   setParticleUpdateCallback(id: string, callback: ParticleUpdateCallback | undefined): void {
     this.ctx.assertAlive()
     const record = this.requireRecord(id)
-    if (record.descriptor.type !== 'entity:particleSystem') {
+    if (
+      record.descriptor.type !== 'entity:particleSystem' &&
+      record.descriptor.type !== 'primitive:particleSystem'
+    ) {
       throw new TypeError(`对象 "${id}" 不是 particleSystem 类型`)
     }
     if (callback !== undefined && typeof callback !== 'function') {

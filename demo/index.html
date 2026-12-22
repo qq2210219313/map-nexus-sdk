@@ -3,103 +3,260 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>星枢 Cesium SDK · Demo</title>
+    <title>星枢 Cesium SDK · Method Atlas</title>
     <link rel="icon" href="data:," />
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #040814;
+      }
+    </style>
+    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <div id="app">
       <header class="topbar">
         <div class="brand">
-          <span class="brand-dot"></span>
-          <div>
-            <h1>星枢 Cesium SDK</h1>
-            <p>图层 · 实体 · 拾取 · 双图场景同步 Demo</p>
+          <div class="brand-mark" aria-hidden="true"><span></span></div>
+          <div class="brand-copy">
+            <span class="brand-kicker">XINGSHU / CESIUM · METHOD ATLAS</span>
+            <h1>星枢 Cesium SDK <em>方法图谱</em></h1>
           </div>
         </div>
-        <div class="topbar-meta">
-          <span id="status-text" class="status-text">初始化中…</span>
+        <div class="topbar-right">
+          <span class="topbar-chip">ENTITY → POINT → ADD</span>
+          <span class="topbar-chip" id="header-method-count">METHOD ATLAS</span>
+          <span class="topbar-status"><span class="signal-dot"></span><span id="status-text">初始化中…</span></span>
         </div>
       </header>
 
-      <main class="workspace">
-        <aside class="sidebar">
-          <section class="card">
-            <div class="card-head">
-              <h2>图层</h2>
-              <span id="layer-count" class="muted"></span>
+      <main class="atlas-layout">
+        <aside class="explorer-panel panel" aria-label="方法目录">
+          <div class="panel-heading">
+            <div>
+              <span class="eyebrow">METHOD INDEX / 方法目录</span>
+              <h2>逐层下钻到方法</h2>
             </div>
-            <div id="layer-list" class="list"></div>
-            <label class="cluster-toggle" title="使用 Cesium EntityCluster 聚合当前主图层的点、图标和标牌">
-              <input id="toggle-cluster" type="checkbox" />
-              <span>主图层开启聚合</span>
-            </label>
-            <div class="inline-form">
-              <input id="layer-name" type="text" placeholder="新图层名称" maxlength="32" />
-              <button id="btn-add-layer" class="btn btn-primary" type="button">新增图层</button>
-            </div>
-          </section>
-
-          <section class="card">
-            <div class="card-head">
-              <h2>添加对象</h2>
-              <span class="muted">默认进入主图层</span>
-            </div>
-            <div class="btn-grid">
-              <button id="btn-add-point" class="btn" type="button">点</button>
-              <button id="btn-add-polyline" class="btn" type="button">线</button>
-              <button id="btn-add-polygon" class="btn" type="button">面</button>
-              <button id="btn-add-label" class="btn" type="button">标牌</button>
-              <button id="btn-add-billboard" class="btn" type="button">图标</button>
-              <button id="btn-add-box" class="btn" type="button">几何体</button>
-            </div>
-            <button id="btn-clear-layer" class="btn btn-danger btn-block" type="button">清空主图层对象</button>
-          </section>
-
-          <section class="card card-grow">
-            <div class="card-head">
-              <h2>对象列表</h2>
-              <span id="object-count" class="muted">0</span>
-            </div>
-            <div id="object-list" class="list object-list"></div>
-          </section>
+            <span id="method-count" class="count-chip">0</span>
+          </div>
+          <p class="panel-lead">
+            一级分类 → 挂载模块 → 实体类型 → 方法。每一项都是可独立运行的示例。
+          </p>
+          <label class="search-box" for="method-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+            <input id="method-search" type="search" placeholder="搜索 map.layer.add 或参数名…" autocomplete="off" spellcheck="false" />
+            <kbd>/</kbd>
+          </label>
+          <div class="catalog-summary">
+            <span class="catalog-signal"></span>
+            <span id="catalog-summary">正在整理目录…</span>
+          </div>
+          <div id="method-tree" class="method-tree" role="tree" aria-label="方法目录：分类 → 模块 → 类型 → 方法"></div>
+          <div class="shortcut-card">
+            <span class="shortcut-dot"></span>
+            <span>在编辑器中按 <kbd>Ctrl</kbd> + <kbd>Enter</kbd> 立即执行</span>
+          </div>
         </aside>
 
-        <section class="maps">
-          <div class="map-pane">
-            <div id="mapA" class="map"></div>
-            <div class="map-badge">端 A · 操作端</div>
-            <div class="map-hint">点击地图上的对象查看拾取结果</div>
-          </div>
-          <div class="map-pane">
-            <div id="mapB" class="map"></div>
-            <div class="map-badge map-badge-b">端 B · 同步端</div>
-            <div class="map-hint">通过 onChange → applyChange 实时同步</div>
+        <section id="center-shell" class="center-shell panel" data-view="map">
+          <header class="center-header">
+            <div class="center-context">
+              <span class="eyebrow">DISPLAY MODE / 展示方式</span>
+              <div class="center-context-line">
+                <strong id="center-mode-title">地图舞台</strong>
+                <span class="center-context-sep">/</span>
+                <code id="center-path">map.entity.point.add</code>
+              </div>
+            </div>
+            <div class="view-switch" role="tablist" aria-label="地图与表单切换">
+              <button id="btn-view-map" class="view-tab is-active" type="button" role="tab" aria-selected="true" data-view-mode="map" title="展开全尺寸地图舞台">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2V6Z" /><path d="M9 4v14M15 6v14" /></svg>
+                地图
+              </button>
+              <button id="btn-view-init" class="view-tab" type="button" role="tab" aria-selected="false" data-view-mode="config" title="打开初始化地图配置向导" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M8 14v6" /><circle cx="14" cy="7" r="1.6" /><circle cx="8" cy="17" r="1.6" /></svg>
+                初始化
+              </button>
+              <button id="btn-view-form" class="view-tab" type="button" role="tab" aria-selected="false" data-view-mode="form" title="查看示例入参与入参结构表">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>
+                表单
+              </button>
+            </div>
+          </header>
+
+          <div class="center-body">
+            <section id="map-view" class="view-pane map-view" role="tabpanel" aria-label="地图视图">
+              <section class="stage-panel">
+                <div id="map" class="map"></div>
+                <div class="stage-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                <div class="stage-topbar">
+                  <div class="stage-status"><span class="pulse-dot"></span>LIVE SCENE</div>
+                  <div class="stage-top-meta">
+                    <span class="stage-coordinate">WGS84 · ORIGIN 0°, 0°</span>
+                    <span id="active-category" class="category-chip">地图内容</span>
+                  </div>
+                </div>
+                <div class="stage-title">
+                  <span class="eyebrow">ACTIVE METHOD / 当前方法</span>
+                  <h2 id="active-path">map.entity.point.add</h2>
+                  <p><span id="active-title">创建点</span><span class="stage-title-rule"></span><span id="active-summary"></span></p>
+                </div>
+                <div class="stage-bottom">
+                  <div class="stage-stats" aria-label="当前场景统计">
+                    <div class="stat-card">
+                      <span class="stat-label">OBJECTS</span>
+                      <strong id="stat-objects">0</strong>
+                    </div>
+                    <div class="stat-card">
+                      <span class="stat-label">LAYERS</span>
+                      <strong id="stat-layers">0</strong>
+                    </div>
+                    <div class="stat-card stat-card-wide">
+                      <span class="stat-label">METHOD</span>
+                      <strong><span id="stat-method-index">001</span><span class="stat-divider">/</span><span id="stat-method-count">111</span></strong>
+                    </div>
+                  </div>
+                  <div class="stage-hints">
+                    <span class="orbit-hint">DRAG TO ORBIT · SCROLL TO ZOOM</span>
+                    <div id="pick-chip" class="pick-chip">点击地图查看拾取结果</div>
+                  </div>
+                </div>
+                <div id="coord-pick-hint" class="coord-pick-hint" role="status" aria-live="polite">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="6.5" />
+                    <path d="M12 2.5v3.5M12 18v3.5M2.5 12H6M18 12h3.5" />
+                  </svg>
+                  <span id="coord-pick-hint-text">在地图上点击选择经纬高 · Esc 取消</span>
+                </div>
+              </section>
+            </section>
+
+            <section id="init-view" class="view-pane init-view" role="tabpanel" aria-label="地图初始化配置" hidden>
+              <header class="init-toolbar">
+                <div class="init-toolbar-copy">
+                  <span class="eyebrow">CREATE MAP / ZERO-CONFIG WIZARD</span>
+                  <strong>初始化地图</strong>
+                  <span id="init-applied-label" class="init-applied-label"></span>
+                </div>
+                <div class="init-toolbar-actions">
+                  <span id="init-draft-state" class="init-draft-state is-applied">配置已生效</span>
+                  <button id="btn-init-apply" class="init-apply-btn" type="button" title="按当前配置销毁并重新创建地图">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.4" /><path d="M20 4v7h-7" /></svg>
+                    <span>应用并重新初始化</span>
+                  </button>
+                </div>
+              </header>
+              <div id="init-content" class="init-content"></div>
+            </section>
+
+            <section id="form-view" class="view-pane form-view" role="tabpanel" aria-label="表单视图" hidden>
+              <div class="form-overview">
+                <div class="form-overview-main">
+                  <span class="eyebrow">METHOD INPUT / 方法入参</span>
+                  <div class="form-title-line">
+                    <h2 id="form-title">创建点</h2>
+                    <code id="form-path">map.entity.point.add</code>
+                    <span id="form-scenario-count" class="form-scenario-count"></span>
+                  </div>
+                  <p id="method-description" class="form-description"></p>
+                  <div class="form-signature">
+                    <span class="mini-label">SIGNATURE</span>
+                    <code id="method-signature"></code>
+                    <span class="form-returns"><span class="mini-label">RETURNS</span><code id="method-returns"></code></span>
+                  </div>
+                  <div id="method-meta" class="method-meta form-method-meta"></div>
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <section class="example-payload-panel" aria-label="示例入参">
+                  <header class="payload-heading">
+                    <div>
+                      <span class="eyebrow">EXAMPLE INPUT / 示例入参</span>
+                      <h3>本次调用使用的入参</h3>
+                    </div>
+                    <button id="btn-copy-input" class="ghost-btn" type="button" title="复制当前方法的示例入参 JSON">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2" /></svg>
+                      复制 JSON
+                    </button>
+                  </header>
+                  <div class="payload-toolbar">
+                    <span><b>JSON</b> example-input.json</span>
+                    <span id="payload-stats">只读 · 可滚动</span>
+                  </div>
+                  <div id="example-input" class="example-input" tabindex="0" aria-label="示例入参 JSON"></div>
+                </section>
+
+                <section class="structure-panel" aria-label="入参结构表">
+                  <header class="structure-heading">
+                    <div>
+                      <span class="eyebrow">INPUT SCHEMA / 入参结构表</span>
+                      <h3>字段 · 类型 · 必填 · 默认值</h3>
+                    </div>
+                    <span id="param-count" class="mini-count"></span>
+                  </header>
+                  <div id="param-list" class="param-list" role="list"></div>
+                </section>
+              </div>
+            </section>
           </div>
         </section>
 
-        <aside class="sidebar sidebar-right">
-          <section class="card">
-            <div class="card-head">
-              <h2>拾取信息</h2>
+        <aside class="code-panel panel" aria-label="代码实验室">
+          <div class="code-heading">
+            <div>
+              <span class="eyebrow">RUNNABLE EXAMPLE / 可运行示例</span>
+              <h2>代码实验室 <span id="code-file" class="code-file"></span></h2>
             </div>
-            <div id="pick-info" class="pick-info muted">在 A 图或 B 图上点击对象</div>
-          </section>
-          <section class="card card-grow">
-            <div class="card-head">
-              <h2>同步变更</h2>
-              <span class="muted">已应用 <strong id="sync-count">0</strong> 条</span>
+            <div class="code-actions">
+              <button id="btn-reset" class="ghost-btn" type="button" title="还原当前示例的原始代码">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M5.5 15a7.5 7.5 0 1 0 .6-7.7L4 10" /></svg>
+                还原
+              </button>
+              <button id="btn-copy" class="ghost-btn" type="button" title="复制当前代码">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2" /></svg>
+                复制
+              </button>
             </div>
-            <div class="sync-note">相机不同步；点击“定位”时本 Demo 会同时设置两端相机。</div>
-            <div id="sync-log" class="sync-log"></div>
-          </section>
+          </div>
+
+          <div class="editor-shell">
+            <div id="editor" class="editor"></div>
+          </div>
+
+          <div class="run-bar">
+            <div class="run-hint">
+              <span class="run-hint-dot"></span>
+              <span id="run-hint-text">可修改代码 · 执行前自动重置场景</span>
+            </div>
+            <button id="btn-run" class="run-btn" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+              <span>执行</span>
+            </button>
+          </div>
+
+          <div class="output-panel">
+            <div class="output-heading">
+              <span class="eyebrow">RUN OUTPUT</span>
+              <span id="run-status" class="run-status idle">READY</span>
+            </div>
+            <div id="run-log" class="run-log">
+              <div class="run-line muted">等待执行示例…</div>
+            </div>
+          </div>
         </aside>
       </main>
 
       <div id="loading" class="loading">
-        <div class="spinner"></div>
-        <span>正在加载 Cesium 与示例场景…</span>
+        <div class="loader-ring" aria-hidden="true"></div>
+        <div class="loading-copy">
+          <span class="brand-kicker">BOOTING METHOD ATLAS</span>
+          <strong>正在加载 Cesium 与代码编辑器…</strong>
+        </div>
       </div>
     </div>
+    <script src="/config.js"></script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

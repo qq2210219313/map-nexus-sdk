@@ -12,6 +12,12 @@ import type {
   EntityType,
   EntityUpdatePatch,
   EventHandler,
+  LabelCreateOptions,
+  ModelCreateOptions,
+  ParticleSystemCreateOptions,
+  ParticleUpdateCallback,
+  PathCreateOptions,
+  PlaneCreateOptions,
   PointCreateOptions,
   PolygonCreateOptions,
   PolylineCreateOptions,
@@ -40,6 +46,14 @@ export class PrimitiveManager {
 
   billboard(options: BillboardCreateOptions): string {
     return this.create('primitive:billboard', options)
+  }
+
+  label(options: LabelCreateOptions): string {
+    return this.create('primitive:label', options)
+  }
+
+  model(options: ModelCreateOptions): string {
+    return this.create('primitive:model', options)
   }
 
   polygon(options: PolygonCreateOptions): string {
@@ -76,6 +90,29 @@ export class PrimitiveManager {
 
   polylineVolume(options: PolylineVolumeCreateOptions): string {
     return this.create('primitive:polylineVolume', options)
+  }
+
+  plane(options: PlaneCreateOptions): string {
+    return this.create('primitive:plane', options)
+  }
+
+  path(options: PathCreateOptions): string {
+    return this.create('primitive:path', options)
+  }
+
+  particleSystem(options: ParticleSystemCreateOptions): string {
+    this.assertAlive()
+    return this.registry.createPrimitiveParticleSystem(options)
+  }
+
+  particle(options: ParticleSystemCreateOptions): string {
+    return this.particleSystem(options)
+  }
+
+  setParticleUpdateCallback(id: string, callback: ParticleUpdateCallback | undefined): void {
+    this.assertAlive()
+    this.requirePrimitive(id)
+    this.registry.setParticleUpdateCallback(id, callback)
   }
 
   get(id: string): EntityInfo | null

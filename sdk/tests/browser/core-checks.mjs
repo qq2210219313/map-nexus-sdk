@@ -118,6 +118,93 @@ async function run() {
     await mapA.ready()
   })
 
+  await runStep('默认纯净地图 DOM（隐藏 Cesium 内置 UI）', async () => {
+    const host = document.createElement('div')
+    host.style.width = '320px'
+    host.style.height = '240px'
+    document.body.appendChild(host)
+    let probe
+    try {
+      probe = await sdk.createMap({ container: host, clientId: 'ui-probe' })
+      const probeViewer = probe.getViewer()
+      const chromeSelectors = [
+        '.cesium-viewer-toolbar',
+        '.cesium-viewer-bottom',
+        '.cesium-viewer-animationContainer',
+        '.cesium-viewer-timelineContainer',
+        '.cesium-viewer-fullscreenContainer',
+        '.cesium-viewer-vrContainer',
+        '.cesium-viewer-geocoderContainer',
+        '.cesium-viewer-infoBoxContainer',
+        '.cesium-viewer-selectionIndicatorContainer',
+        '.cesium-widget-credits',
+        '.cesium-credit-logoContainer',
+        '.cesium-credit-lightbox-overlay',
+      ]
+      for (const selector of chromeSelectors) {
+        assert(host.querySelector(selector) === null, `默认地图容器内不应渲染 ${selector}`)
+      }
+      assertEqual(
+        document.querySelectorAll('.cesium-credit-lightbox-overlay').length,
+        0,
+        '默认版权弹层不挂载到文档',
+      )
+      const nodes = Array.from(host.querySelectorAll('*')).map(
+        (node) => `${node.tagName}.${typeof node.className === 'string' ? node.className : ''}`,
+      )
+      assertEqual(
+        nodes,
+        [
+          'DIV.cesium-viewer',
+          'DIV.cesium-viewer-cesiumWidgetContainer',
+          'DIV.cesium-widget',
+          'CANVAS.',
+        ],
+        '地图容器内只保留画布与必要包裹节点',
+      )
+      assertEqual(host.querySelectorAll('canvas').length, 1, '只保留地图画布')
+      assert(probeViewer.creditDisplay.container.isConnected === false, '版权信息容器不挂载到文档')
+
+      probe.destroy()
+      probe = undefined
+      assertEqual(probeViewer.isDestroyed(), true, '默认清理空容器后 Viewer 仍可正常销毁')
+      assertEqual(host.innerHTML, '', '销毁后清空地图容器')
+    } finally {
+      if (probe && !probe.isDestroyed()) probe.destroy()
+      host.remove()
+    }
+  })
+
+  await runStep('viewerOptions 可显式恢复内置控件与版权信息', async () => {
+    const host = document.createElement('div')
+    host.style.width = '320px'
+    host.style.height = '240px'
+    const credits = document.createElement('div')
+    document.body.appendChild(host)
+    document.body.appendChild(credits)
+    let probe
+    try {
+      probe = await sdk.createMap({
+        container: host,
+        clientId: 'ui-opt-in',
+        viewerOptions: { homeButton: true, creditContainer: credits },
+      })
+      const probeViewer = probe.getViewer()
+      assert(host.querySelector('.cesium-viewer-toolbar') !== null, '开启 homeButton 后保留工具条')
+      assert(host.querySelector('.cesium-home-button') !== null, 'homeButton 覆盖默认配置后显示')
+      assert(credits.querySelector('.cesium-widget-credits') !== null, '显式 creditContainer 后版权信息展示在指定容器')
+      assert(credits.textContent.trim().length > 0, '版权信息内容非空')
+
+      probe.destroy()
+      probe = undefined
+      assertEqual(probeViewer.isDestroyed(), true, '显式开启 UI 后 Viewer 仍可正常销毁')
+    } finally {
+      if (probe && !probe.isDestroyed()) probe.destroy()
+      host.remove()
+      credits.remove()
+    }
+  })
+
   let changesA = []
   let eventsA = []
 
@@ -746,6 +833,114 @@ async function run() {
   })
 
   let persistentDataSourceId
+  await runStep('Primitive 原生类型补齐（label/model/plane/path/particleSystem）', async () => {
+    const before = changesA.length
+    const modelReady = waitEvent(mapA, 'primitive:ready', 10000)
+    const labelId = mapA.primitive.label({
+      id: 'prim-label',
+      position: [112, 32, 20],
+      style: {
+        text: 'Primitive Label',
+        font: '16px sans-serif',
+        fillColor: '#ffffff',
+        outlineColor: '#000000',
+        outlineWidth: 2,
+        scale: 1.2,
+      },
+    })
+    const planeId = mapA.primitive.plane({
+      id: 'prim-plane',
+      position: [112.2, 32.2, 20],
+      style: {
+        dimensions: { x: 30, y: 20 },
+        normal: { x: 0, y: 0, z: 1 },
+        color: '#00ffff',
+        outline: true,
+        outlineColor: '#ffffff',
+      },
+    })
+    const pathId = mapA.primitive.path({
+      id: 'prim-path',
+      samples: [
+        { time: '2026-01-01T00:00:00Z', position: [112.3, 32.3, 0] },
+        { time: '2026-01-01T00:00:10Z', position: [112.4, 32.4, 30] },
+      ],
+      style: { width: 3, color: '#ff00ff', trailTime: 20 },
+    })
+    const particleSvg =
+      'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMCIgaGVpZ2h0PSIxMCI+PGNpcmNsZSBjeD0iNSIgY3k9IjUiIHI9IjQiIGZpbGw9IiNmZmZmZmYiLz48L3N2Zz4='
+    const particleId = mapA.primitive.particleSystem({
+      id: 'prim-particle',
+      position: [112.5, 32.5, 0],
+      style: { image: particleSvg, emissionRate: 5, lifetime: 2, loop: false },
+    })
+    const particleAliasId = mapA.primitive.particle({
+      id: 'prim-particle-alias',
+      position: [112.6, 32.6, 0],
+      style: { image: particleSvg, emissionRate: 1, lifetime: 1, loop: false },
+    })
+    const modelId = mapA.primitive.model({
+      id: 'prim-model',
+      position: [112.1, 32.1, 20],
+      style: { uri: '/tests/fixtures/models/signal-beacon.gltf', scale: 1.5, minimumPixelSize: 10 },
+    })
+
+    assertEqual(mapA.primitive.get(labelId, 'primitive:label')?.style.text, 'Primitive Label', 'primitive label 可查询')
+    assertEqual(mapA.primitive.get(planeId, 'primitive:plane')?.style.dimensions.x, 30, 'primitive plane 可查询')
+    assertEqual(mapA.primitive.get(modelId, 'primitive:model')?.style.uri, '/tests/fixtures/models/signal-beacon.gltf', 'primitive model 可查询')
+    assertEqual(mapA.primitive.get(pathId, 'primitive:path')?.samples?.length, 2, 'primitive path 可查询')
+    assertEqual(mapA.primitive.get(particleId, 'primitive:particleSystem')?.style.emissionRate, 5, 'primitive particleSystem 可查询')
+    assertEqual(mapA.primitive.get(particleAliasId, 'primitive:particleSystem')?.style.emissionRate, 1, 'primitive particle 别名')
+
+    await modelReady
+    let foundModel = false
+    const primitives = viewerA.scene.primitives
+    for (let i = 0; i < primitives.length; i += 1) {
+      if (primitives.get(i).id === modelId) foundModel = true
+    }
+    assert(foundModel, 'primitive model 加载后加入场景 primitives')
+
+    const pathEntity = findDataSource(viewerA, mainA).entities.getById(pathId)
+    assert(pathEntity && pathEntity.path, 'primitive path 使用 Entity PathGraphics 运行')
+
+    mapA.primitive.update(labelId, 'primitive:label', { style: { text: 'Updated Label', font: '18px sans-serif' } })
+    assertEqual(mapA.primitive.get(labelId).style.text, 'Updated Label', 'primitive label 更新')
+    assertThrows(
+      () =>
+        mapA.primitive.plane({
+          position: [0, 0, 0],
+          style: { dimensions: { x: 10, y: 10 }, normal: { x: 0, y: 0, z: 0 } },
+        }),
+      'primitive plane 零法线应报错',
+    )
+    assertThrows(
+      () => mapA.primitive.model({ position: [0, 0, 0], style: { uri: '' } }),
+      'primitive model 空 uri 应报错',
+    )
+
+    const addedTypes = changesA
+      .slice(before)
+      .filter((message) => message.module === 'primitive' && message.action === 'add')
+      .map((message) => message.type)
+    assert(addedTypes.includes('primitive:label'), 'primitive label 进入 onChange')
+    assert(addedTypes.includes('primitive:plane'), 'primitive plane 进入 onChange')
+    assert(addedTypes.includes('primitive:model'), 'primitive model 进入 onChange')
+    assert(!addedTypes.includes('primitive:path'), 'primitive path 不进入 onChange')
+    assert(!addedTypes.includes('primitive:particleSystem'), 'primitive particleSystem 不进入 onChange')
+
+    const exportedIds = mapA
+      .exportState()
+      .layers.flatMap((layer) => layer.objects.map((object) => object.id))
+    assert(exportedIds.includes(labelId), 'primitive label 进入 exportState')
+    assert(exportedIds.includes(planeId), 'primitive plane 进入 exportState')
+    assert(exportedIds.includes(modelId), 'primitive model 进入 exportState')
+    assert(!exportedIds.includes(pathId), 'primitive path 不进入 exportState')
+    assert(!exportedIds.includes(particleId), 'primitive particleSystem 不进入 exportState')
+    mapA.primitive.remove(pathId)
+    mapA.primitive.remove(particleId)
+    mapA.primitive.remove(particleAliasId)
+  })
+
   await runStep('DataSource 管理器（GeoJSON 源配置）', async () => {
     const geoJson = {
       type: 'FeatureCollection',

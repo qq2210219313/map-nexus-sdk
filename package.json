@@ -14,6 +14,7 @@
     "test:sdk": "node scripts/workspace.mjs test:sdk",
     "test:demo": "node scripts/workspace.mjs test:demo",
     "test:all": "node scripts/workspace.mjs test:all",
+    "check:init": "node scripts/workspace.mjs check:init",
     "benchmark": "node scripts/workspace.mjs benchmark",
     "benchmark:real": "node scripts/workspace.mjs benchmark:real"
   },
