@@ -71,6 +71,15 @@ function findDataSource(viewer, name) {
   return undefined
 }
 
+function findTilesetPrimitive(viewer, urlPart) {
+  for (let i = 0; i < viewer.scene.primitives.length; i += 1) {
+    const primitive = viewer.scene.primitives.get(i)
+    const url = primitive?.resource?.url
+    if (primitive && typeof url === 'string' && url.includes(urlPart)) return primitive
+  }
+  return undefined
+}
+
 function normalizeState(state) {
   return {
     mainLayerId: state.mainLayerId,
@@ -609,6 +618,185 @@ async function run() {
       changesA.some((message) => message.module === 'tileset' && message.action === 'update'),
       'tileset 更新进入 onChange',
     )
+  })
+
+  await runStep('3D Tiles 样式、CustomShader、裁剪平面与要素拾取', async () => {
+    const sampleUrl = '/tests/fixtures/cesium-sample-tileset/tileset.json'
+    const sampleId = 'ts-visual'
+    const shader = {
+      lightingModel: 'unlit',
+      uniforms: { u_color: { type: 'vec4', value: [0.1, 0.6, 0.9, 1] } },
+      fragmentShaderText:
+        'void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) { material.diffuse = u_color.rgb; }',
+    }
+    let readyCount = 0
+    const readyCounter = mapA.tileset.on('ready', (payload) => {
+      if (payload.id === sampleId) readyCount += 1
+    })
+    try {
+      const ready = waitEvent(mapA, 'tileset:ready', 12000)
+      mapA.tileset.add({
+        id: sampleId,
+        url: sampleUrl,
+        tileStyle: { color: 'color("deepskyblue")' },
+        clippingPlanes: {
+          planes: [{ normal: { x: 0, y: 0, z: 2 }, distance: 20 }],
+          edgeColor: '#00e5ff',
+          edgeWidth: 2,
+          unionClippingRegions: true,
+        },
+      })
+      await ready
+      assertEqual(readyCount, 1, 'tileset add 后 ready 一次')
+
+      let native = findTilesetPrimitive(viewerA, 'cesium-sample-tileset')
+      assert(native, '示例 tileset 已挂到原生场景')
+      assert(native.style && native.style.style.color === 'color("deepskyblue")', 'add 直接套用 3D Tiles 样式')
+      const initialStyle = mapA.tileset.getStyle(sampleId)
+      assertEqual(initialStyle.color, 'color("deepskyblue")', 'getStyle 读回声明式样式')
+      assertEqual(native.clippingPlanes.length, 1, 'add 直接套用裁剪平面集合')
+      assert(Math.abs(native.clippingPlanes.get(0).distance - 10) < 1e-9, '裁剪平面 distance 随法线归一化')
+      assertEqual(mapA.tileset.getClippingPlanes(sampleId).planes[0].distance, 10, '描述模型保存归一化后的裁剪平面')
+      assertEqual(native.clippingPlanes.edgeWidth, 2, '裁剪边缘宽度生效')
+      assertEqual(native.clippingPlanes.unionClippingRegions, true, '裁剪布尔模式生效')
+
+      const updatesBeforeStyle = changesA.length
+      mapA.tileset.setStyle(sampleId, { color: 'color("orange")', show: '${Height} > 0' })
+      assertEqual(readyCount, 1, '只更新样式不触发 ready')
+      assert(findTilesetPrimitive(viewerA, 'cesium-sample-tileset') === native, '只更新样式不重建原生 tileset')
+      assert(native.style.style.color === 'color("orange")', '样式原地应用到 Cesium3DTileStyle')
+      assert(
+        changesA
+          .slice(updatesBeforeStyle)
+          .some((message) => message.module === 'tileset' && message.action === 'update'),
+        '样式变更进入 onChange update',
+      )
+
+      const reloaded = waitEvent(mapA, 'tileset:ready', 12000)
+      mapA.tileset.update(sampleId, { tilesetOptions: { maximumScreenSpaceError: 8 } })
+      await reloaded
+      const reloadedNative = findTilesetPrimitive(viewerA, 'cesium-sample-tileset')
+      assert(reloadedNative && reloadedNative !== native, '源配置更新后重新加载原生 tileset')
+      assertEqual(reloadedNative.style.style.color, 'color("orange")', '源重载后重新套用当前样式')
+      assertEqual(reloadedNative.clippingPlanes.length, 1, '源重载后重新套用当前裁剪平面')
+      assertEqual(readyCount, 2, '源配置更新后 ready 一次')
+      native = reloadedNative
+
+      assertThrows(
+        () => mapA.tileset.setCustomShader(sampleId, shader),
+        'tileStyle 与 customShader 同时存在应报错',
+      )
+      assert(native.customShader === undefined, '互斥校验失败不应写入 CustomShader')
+      assertEqual(mapA.tileset.getStyle(sampleId).color, 'color("orange")', '互斥校验失败保留原样式')
+
+      const shaderChangesBefore = changesA.length
+      mapA.tileset.update(sampleId, { tileStyle: null, customShader: shader })
+      assertEqual(mapA.tileset.getStyle(sampleId), null, 'update 同时清除 tileStyle')
+      assert(native.style === undefined, '清除样式后原生 style 为空')
+      assert(native.customShader && native.customShader.uniforms.u_color.value.x === 0.1, 'CustomShader uniform 已转为 Cesium 值')
+      assertEqual(mapA.tileset.getCustomShader(sampleId).lightingModel, 'unlit', 'getCustomShader 读回枚举')
+      assertEqual(native.customShader.lightingModel, 0, 'CustomShader lightingModel 映射为 UNLIT')
+      assert(findTilesetPrimitive(viewerA, 'cesium-sample-tileset') === native, '只更新 CustomShader 不重建 tileset')
+      assertEqual(readyCount, 2, '只更新 CustomShader 不触发 ready')
+      assert(
+        changesA
+          .slice(shaderChangesBefore)
+          .some((message) => message.module === 'tileset' && message.action === 'update'),
+        'CustomShader 变更进入 onChange update',
+      )
+
+      assertThrows(
+        () => mapA.tileset.setCustomShader(sampleId, { fragmentShaderText: 'void main() {}' }),
+        '缺少 fragmentMain 的 shader 应报错',
+      )
+      assert(native.customShader && !native.customShader.isDestroyed(), '失败的 shader 更新保留旧 CustomShader')
+
+      const previousClipping = native.clippingPlanes
+      mapA.tileset.setClippingPlanes(sampleId, {
+        planes: [{ normal: { x: 0, y: 0, z: 1 }, distance: 10 }],
+        enabled: false,
+        edgeColor: '#ffcc00',
+        edgeWidth: 3,
+      })
+      assert(native.clippingPlanes !== previousClipping, '裁剪平面更新替换原生集合')
+      assert(previousClipping.isDestroyed(), '旧裁剪集合由 Cesium setter 销毁')
+      assertEqual(native.clippingPlanes.length, 1, '新裁剪集合平面数')
+      assertEqual(native.clippingPlanes.enabled, false, '新裁剪集合 enabled 生效')
+      assertEqual(native.clippingPlanes.edgeWidth, 3, '新裁剪集合 edgeWidth 生效')
+      assertEqual(readyCount, 2, '只更新裁剪平面不触发 ready')
+      assertEqual(mapA.tileset.getClippingPlanes(sampleId).planes[0].normal.z, 1, 'getClippingPlanes 读回归一化平面')
+
+      mapA.tileset.setCustomShader(sampleId, null)
+      assert(native.customShader === undefined, 'setCustomShader(null) 清除原生 shader')
+      assertEqual(mapA.tileset.getCustomShader(sampleId), null, '清除后 getCustomShader 为 null')
+      mapA.tileset.setClippingPlanes(sampleId, null)
+      assertEqual(native.clippingPlanes, undefined, 'setClippingPlanes(null) 清除原生裁剪')
+      assertEqual(mapA.tileset.getClippingPlanes(sampleId), null, '清除后 getClippingPlanes 为 null')
+
+      // 真实要素拾取：将相机放到 Cesium 示例建筑群，等待 tilesLoaded 后在画布上寻找命中点。
+      mapA.camera.setView({ lng: -75.6121, lat: 40.0425, height: 300, heading: 20, pitch: -45, roll: 0 })
+      let loaded = false
+      const loadDeadline = performance.now() + 10000
+      while (performance.now() < loadDeadline) {
+        await waitFrames(4)
+        if (native.tilesLoaded) {
+          loaded = true
+          break
+        }
+      }
+      assert(loaded, '示例 3D Tiles 内容加载完成')
+
+      let hitScreen
+      let hit
+      for (let y = 80; y < 560 && !hitScreen; y += 20) {
+        for (let x = 80; x < 760; x += 20) {
+          const picks = mapA.tileset.pick({ x, y }, { limit: 4 })
+          if (picks.length > 0) {
+            hitScreen = { x, y }
+            hit = picks[0]
+            break
+          }
+        }
+      }
+      assert(hitScreen && hit, '能在示例 3D Tiles 上拾取到内容要素')
+      assertEqual(hit.type, 'tileset:feature', '专用拾取结果类型')
+      assertEqual(hit.tilesetId, sampleId, '拾取结果所属 tileset')
+      assertEqual(hit.layerId, mainA, '拾取结果所属图层')
+      assert(typeof hit.featureId === 'number' && Number.isFinite(hit.featureId), '拾取结果包含 featureId')
+      assert(Object.keys(hit.properties).length > 0, '拾取结果包含纯 JSON 要素属性快照')
+      assert(Number.isFinite(hit.world.x) && Number.isFinite(hit.world.y) && Number.isFinite(hit.world.z), '拾取结果包含世界坐标')
+      assertEqual(JSON.parse(JSON.stringify(hit)).featureId, hit.featureId, '拾取结果可直接 JSON 序列化')
+
+      const unifiedPicks = mapA.mouseEvent.pick(hitScreen)
+      assert(
+        unifiedPicks.some(
+          (item) => item.type === 'tileset:feature' && item.tilesetId === sampleId && item.featureId === hit.featureId,
+        ),
+        'mouseEvent.pick 统一返回 3D Tiles 内容要素',
+      )
+      assertEqual(mapA.tileset.pick(hitScreen, { tilesetId: 'ts1' }).length, 0, 'tilesetId 过滤只保留目标 tileset')
+      assertThrows(() => mapA.tileset.pick(hitScreen, { limit: 0 }), 'tileset.pick limit 必须为正整数')
+      assertThrows(() => mapA.tileset.pick(hitScreen, { tilesetId: 'missing-tileset' }), 'tileset.pick 不存在的 tilesetId 应报错')
+
+      mapA.tileset.setSelfVisible(sampleId, false)
+      await waitFrames(2)
+      assertEqual(mapA.tileset.pick(hitScreen).length, 0, '自身隐藏后拾取不到 3D Tiles 要素')
+      mapA.tileset.setSelfVisible(sampleId, true)
+      await waitFrames(2)
+      assert(mapA.tileset.pick(hitScreen).length > 0, '重新显示后可再次拾取')
+
+      mapA.tileset.setStyle(sampleId, { show: 'false' })
+      await waitFrames(3)
+      assertEqual(mapA.tileset.pick(hitScreen).length, 0, '样式隐藏的 3D Tiles 要素拾取不到')
+      mapA.tileset.setStyle(sampleId, null)
+
+      mapA.tileset.remove(sampleId)
+      await waitFrames(2)
+      assertEqual(findTilesetPrimitive(viewerA, 'cesium-sample-tileset'), undefined, '移除对象后原生 tileset 已清理')
+      assertEqual(mapA.tileset.get(sampleId), null, '移除后 get 为 null')
+    } finally {
+      mapA.tileset.off(readyCounter)
+    }
   })
 
   await runStep('Primitive 12 种类型、校验与事件', async () => {
@@ -1277,12 +1465,164 @@ async function run() {
     assertThrows(() => mapA.imagery.add({ type: 'arcgis' }), 'ArcGIS 缺少 url 应报错')
     assertThrows(() => mapA.imagery.add({ type: 'ion' }), 'Ion 影像缺少 assetId 应报错')
     assertThrows(() => mapA.imagery.add({ type: 'ion', assetId: 0 }), 'Ion 影像非法 assetId 应报错')
+    assertThrows(() => mapA.imagery.add({ type: 'bing' }), 'Bing 影像缺少 key 应报错')
+    assertThrows(
+      () => mapA.imagery.add({ type: 'mapbox', mapId: 'demo' }),
+      'Mapbox 影像缺少 accessToken 应报错',
+    )
+    assertThrows(
+      () => mapA.imagery.add({ type: 'mapboxStyle', accessToken: 'token' }),
+      'MapboxStyle 影像缺少 styleId 应报错',
+    )
+    assertThrows(() => mapA.imagery.add({ type: 'tms' }), 'TMS 影像缺少 url 应报错')
+    assertThrows(() => mapA.imagery.add({ type: 'singleTile' }), 'SingleTile 影像缺少 url 应报错')
+
+    // 可同步构造的新 Provider：只校验创建与读回，visible:false 避免请求瓦片
+    const mapboxId = mapA.imagery.add({
+      type: 'mapbox',
+      mapId: 'demo-map',
+      accessToken: 'test-token',
+      visible: false,
+    })
+    assertEqual(mapA.imagery.get(mapboxId).type, 'mapbox', 'Mapbox 影像创建')
+    mapA.imagery.remove(mapboxId)
+    const mapboxStyleId = mapA.imagery.add({
+      type: 'mapboxStyle',
+      styleId: 'demo-style',
+      accessToken: 'test-token',
+      username: 'demo-user',
+      visible: false,
+    })
+    assertEqual(mapA.imagery.get(mapboxStyleId).username, 'demo-user', 'MapboxStyle 影像创建')
+    mapA.imagery.remove(mapboxStyleId)
+
+    // ImageryLayer 显示参数：写入底层 layer，update 同一 Provider 时原地修改
+    const displayId = mapA.imagery.add({
+      type: 'url',
+      template: '/tiles-a/{z}/{x}/{y}.png',
+      visible: false,
+      alpha: 0.6,
+      dayAlpha: 0.7,
+      nightAlpha: 0.8,
+      brightness: 1.2,
+      contrast: 0.9,
+      saturation: 1.1,
+      gamma: 1.3,
+      hue: 90,
+      splitDirection: 'right',
+      cutoutRectangle: { west: 1, south: 2, east: 3, north: 4 },
+      colorToAlpha: '#ff0000',
+      colorToAlphaThreshold: 0.02,
+    })
+    const displayIndex = viewerA.imageryLayers.length - 1
+    const displayLayer = viewerA.imageryLayers.get(displayIndex)
+    assertEqual(displayLayer.show, false, '影像 visible 写入 layer.show')
+    assert(Math.abs(displayLayer.alpha - 0.6) < 1e-6, '影像 alpha 写入 layer.alpha')
+    assert(Math.abs(displayLayer.dayAlpha - 0.7) < 1e-6, '影像 dayAlpha 写入 layer.dayAlpha')
+    assert(Math.abs(displayLayer.nightAlpha - 0.8) < 1e-6, '影像 nightAlpha 写入 layer.nightAlpha')
+    assert(Math.abs(displayLayer.brightness - 1.2) < 1e-6, '影像 brightness 写入 layer.brightness')
+    assert(Math.abs(displayLayer.contrast - 0.9) < 1e-6, '影像 contrast 写入 layer.contrast')
+    assert(Math.abs(displayLayer.saturation - 1.1) < 1e-6, '影像 saturation 写入 layer.saturation')
+    assert(Math.abs(displayLayer.gamma - 1.3) < 1e-6, '影像 gamma 写入 layer.gamma')
+    assert(Math.abs(displayLayer.hue - Math.PI / 2) < 1e-6, '影像 hue 度数转弧度')
+    assertEqual(displayLayer.splitDirection, 1, '影像 splitDirection 写入 layer.splitDirection')
+    assert(Math.abs(displayLayer.cutoutRectangle.west - (1 * Math.PI) / 180) < 1e-9, '影像 cutoutRectangle 写入')
+    assert(displayLayer.colorToAlpha.red === 1, '影像 colorToAlpha 写入')
+    assert(Math.abs(displayLayer.colorToAlphaThreshold - 0.02) < 1e-9, '影像 colorToAlphaThreshold 写入')
+    mapA.imagery.update(displayId, { alpha: 0.25, brightness: 1.5 })
+    assertEqual(viewerA.imageryLayers.length - 1, displayIndex, '只改显示参数不重建 ImageryLayer')
+    assert(viewerA.imageryLayers.get(displayIndex) === displayLayer, '只改显示参数复用同一 ImageryLayer')
+    assert(Math.abs(displayLayer.alpha - 0.25) < 1e-6, '影像 alpha 原地更新')
+    assert(Math.abs(displayLayer.brightness - 1.5) < 1e-6, '影像 brightness 原地更新')
+    assertEqual(mapA.imagery.get(displayId).alpha, 0.25, '影像 get 读回更新后的 alpha')
+    assertThrows(() => mapA.imagery.update(displayId, { alpha: 2 }), '影像 alpha 越界应报错')
+    assertEqual(mapA.imagery.get(displayId).alpha, 0.25, '非法 update 不改旧配置')
+    mapA.imagery.update(displayId, { template: '/tiles-b/{z}/{x}/{y}.png' })
+    const rebuiltLayer = viewerA.imageryLayers.get(displayIndex)
+    assert(rebuiltLayer !== displayLayer, 'Provider 字段变化时重建 ImageryLayer')
+    assert(Math.abs(rebuiltLayer.alpha - 0.25) < 1e-6, '重建后保留 alpha')
+    assert(Math.abs(rebuiltLayer.brightness - 1.5) < 1e-6, '重建后保留 brightness')
+    assert(Math.abs(rebuiltLayer.hue - Math.PI / 2) < 1e-6, '重建后保留 hue')
+    mapA.imagery.update(displayId, { alpha: undefined })
+    assert(!('alpha' in mapA.imagery.get(displayId)), 'update undefined 清除已设置字段')
+    assert(Math.abs(rebuiltLayer.alpha - 1) < 1e-6, '清除 alpha 后回落到 Cesium 默认值')
+    mapA.imagery.remove(displayId)
+
+    // 影像排序：list 按真实渲染顺序（从下到上），moveUp/moveDown 对应 raise/lower
+    const orderA = mapA.imagery.add({ type: 'url', template: '/order-a/{z}/{x}/{y}.png', visible: false })
+    const orderB = mapA.imagery.add({ type: 'url', template: '/order-b/{z}/{x}/{y}.png', visible: false })
+    assertEqual(mapA.imagery.list().map((item) => item.id), [orderA, orderB], '影像 list 按渲染顺序')
+    let moveEvents = 0
+    const moveToken = mapA.imagery.on('moveDown', () => {
+      moveEvents += 1
+    })
+    mapA.imagery.moveDown(orderB)
+    mapA.imagery.off(moveToken)
+    assertEqual(mapA.imagery.list().map((item) => item.id), [orderB, orderA], 'moveDown 降低渲染顺序')
+    assertEqual(moveEvents, 1, 'imagery:moveDown 事件')
+    mapA.imagery.moveUp(orderB)
+    assertEqual(mapA.imagery.list().map((item) => item.id), [orderA, orderB], 'moveUp 提升渲染顺序')
+    mapA.imagery.remove(orderA)
+    mapA.imagery.remove(orderB)
 
     await mapA.terrain.set({ type: 'ellipsoid' })
     assertEqual(mapA.terrain.get(), { type: 'ellipsoid' }, '地形设置')
     await assertRejects(() => mapA.terrain.set({ type: 'ion', assetId: 0 }), 'ion 地形非法 assetId 应报错')
     await assertRejects(() => mapA.terrain.set({ type: 'ion' }), 'ion 地形缺少 assetId 应报错')
     await assertRejects(() => mapA.terrain.set({ type: 'arcgis' }), 'arcgis 地形缺少 url 应报错')
+    await assertRejects(() => mapA.terrain.set({ type: '3dtiles' }), '3dtiles 地形缺少 url/assetId 应报错')
+    await assertRejects(
+      () => mapA.terrain.set({ type: '3dtiles', assetId: 0 }),
+      '3dtiles 地形非法 assetId 应报错',
+    )
+    await assertRejects(
+      () => mapA.terrain.set({ type: 'url', url: 'https://example.invalid/terrain', requestMetadata: 'yes' }),
+      'terrain.requestMetadata 非布尔应报错',
+    )
+
+    // 地形垂直夸张 / depthTest 写入 Scene 与 Globe，update 只改 Globe 字段时不重建 Provider
+    await mapA.terrain.set({
+      type: 'ellipsoid',
+      terrainExaggeration: 2,
+      terrainExaggerationRelativeHeight: 100,
+      depthTestAgainstTerrain: true,
+    })
+    assertEqual(mapA.terrain.get().terrainExaggeration, 2, '地形快照垂直夸张')
+    assertEqual(viewerA.scene.verticalExaggeration, 2, 'Scene.verticalExaggeration 写入')
+    assertEqual(viewerA.scene.verticalExaggerationRelativeHeight, 100, 'Scene.verticalExaggerationRelativeHeight 写入')
+    assertEqual(viewerA.scene.globe.depthTestAgainstTerrain, true, 'Globe.depthTestAgainstTerrain 写入')
+    const terrainProviderBefore = viewerA.scene.terrainProvider
+    let terrainChanges = 0
+    const terrainToken = mapA.terrain.on('change', () => {
+      terrainChanges += 1
+    })
+    await mapA.terrain.update({ depthTestAgainstTerrain: false })
+    mapA.terrain.off(terrainToken)
+    assertEqual(terrainChanges, 1, 'terrain:change 事件')
+    assert(viewerA.scene.terrainProvider === terrainProviderBefore, '只改 Globe 字段不重建地形 Provider')
+    assertEqual(viewerA.scene.globe.depthTestAgainstTerrain, false, '仅 depthTest 更新生效')
+    assertEqual(viewerA.scene.verticalExaggeration, 2, '仅 depthTest 更新保留垂直夸张')
+    await mapA.terrain.set({ type: 'ellipsoid' })
+    assertEqual(viewerA.scene.verticalExaggeration, 1, 'set 整体替换回落到夸张默认值 1')
+    assertEqual(viewerA.scene.globe.depthTestAgainstTerrain, false, 'set 整体替换回落到 depthTest 默认值 false')
+
+    // 高程采样：ellipsoid 返回 0，非法入参拒绝，输入不被回写
+    assertEqual(await mapA.terrain.sampleHeight([116.4, 39.9]), 0, 'ellipsoid sampleHeight 返回 0')
+    assertEqual(
+      await mapA.terrain.sampleHeights([{ lng: 0, lat: 0, height: 99 }, [10, 20]]),
+      [0, 0],
+      'ellipsoid sampleHeights 返回 0 数组',
+    )
+    await assertRejects(() => mapA.terrain.sampleHeights([]), 'sampleHeights 空数组应报错')
+    await assertRejects(() => mapA.terrain.sampleHeight([200, 0]), 'sampleHeight 越界经度应报错')
+    await assertRejects(
+      () => mapA.terrain.sampleHeight([0, 0], { level: -1 }),
+      'sampleHeight 非法 level 应报错',
+    )
+    await assertRejects(
+      () => mapA.terrain.sampleHeight([0, 0], { level: 0, unknown: true }),
+      'sampleHeight 未知选项应报错',
+    )
 
     const lightingBefore = mapA.lighting.get()
     mapA.lighting.set({ enableLighting: true, globeShow: true, showGroundAtmosphere: false })
@@ -1327,6 +1667,230 @@ async function run() {
       (message) => !['layer', 'entity', 'primitive', 'tileset', 'dataSource'].includes(message.module),
     )
     assertEqual(nonContent.length, 0, 'onChange 不包含地图级模块')
+  })
+
+  await runStep('大气/雾/阴影与内置后处理', async () => {
+    const scene = viewerA.scene
+    const anyEvents = []
+    const anyToken = mapA.onAny((payload) => anyEvents.push(payload))
+    let nonContentChanges = 0
+    const changeToken = mapA.onChange(() => {
+      nonContentChanges += 1
+    })
+    try {
+      // 大气：三组分别映射到 SkyAtmosphere / Globe / Scene.Atmosphere，未传字段保持不变
+      const atmosphereBefore = mapA.atmosphere.get()
+      let atmosphereSnapshot
+      const atmosphereToken = mapA.atmosphere.on('change', (payload) => {
+        atmosphereSnapshot = payload.snapshot
+      })
+      mapA.atmosphere.set({
+        sky: { show: false, perFragment: true, lightIntensity: 42, hueShift: 0.25 },
+        ground: { lightIntensity: 13, hueShift: 0.1, saturationShift: -0.2, brightnessShift: 0.05 },
+        content: { lightIntensity: 17, brightnessShift: 0.1, dynamicLighting: 'sun' },
+      })
+      mapA.atmosphere.off(atmosphereToken)
+      assertEqual(scene.skyAtmosphere.show, false, 'skyAtmosphere.show 写入')
+      assertEqual(scene.skyAtmosphere.perFragmentAtmosphere, true, 'skyAtmosphere.perFragmentAtmosphere 写入')
+      assertEqual(scene.skyAtmosphere.atmosphereLightIntensity, 42, 'skyAtmosphere.atmosphereLightIntensity 写入')
+      assertEqual(scene.skyAtmosphere.hueShift, 0.25, 'skyAtmosphere.hueShift 写入')
+      assertEqual(scene.globe.atmosphereLightIntensity, 13, 'globe.atmosphereLightIntensity 写入')
+      assertEqual(scene.globe.atmosphereSaturationShift, -0.2, 'globe.atmosphereSaturationShift 写入')
+      assertEqual(scene.atmosphere.lightIntensity, 17, 'scene.atmosphere.lightIntensity 写入')
+      assertEqual(scene.atmosphere.dynamicLighting, 2, 'scene.atmosphere.dynamicLighting 映射为 SUNLIGHT')
+      const atmosphereAfter = mapA.atmosphere.get()
+      assertEqual(atmosphereAfter.sky.saturationShift, atmosphereBefore.sky.saturationShift, '大气未传字段保持不变')
+      assertEqual(atmosphereAfter.ground.lightIntensity, 13, '大气 ground 分组读回')
+      assertEqual(atmosphereAfter.content.dynamicLighting, 'sun', '大气动态光照枚举读回为小驼峰')
+      assert(atmosphereSnapshot && JSON.stringify(atmosphereSnapshot).includes('"dynamicLighting":"sun"'), 'atmosphere:change 快照可序列化')
+      atmosphereAfter.sky.show = true
+      assertEqual(mapA.atmosphere.get().sky.show, false, 'atmosphere.get 返回深拷贝')
+
+      scene.skyAtmosphere.hueShift = 0.6
+      assertEqual(mapA.atmosphere.get().sky.hueShift, 0.6, 'getViewer 原生修改可被 atmosphere.get 读回')
+      assertThrows(
+        () => mapA.atmosphere.set({ sky: { show: true, unknown: 1 } }),
+        'atmosphere 未知嵌套字段应报错',
+      )
+      assertEqual(mapA.atmosphere.get().sky.show, false, 'atmosphere 校验失败不改已生效值')
+      mapA.atmosphere.set(atmosphereBefore)
+      assertEqual(mapA.atmosphere.get(), atmosphereBefore, 'atmosphere 恢复原值')
+
+      // 雾：按字段写入 scene.fog，update 只改传入字段
+      const fogBefore = mapA.fog.get()
+      let fogSnapshot
+      const fogToken = mapA.fog.on('change', (payload) => {
+        fogSnapshot = payload.snapshot
+      })
+      mapA.fog.set({
+        enabled: true,
+        renderable: false,
+        density: 0.0012,
+        heightScalar: 0.002,
+        heightFalloff: 0.5,
+        maxHeight: 123456,
+        visualDensityScalar: 0.2,
+        screenSpaceErrorFactor: 1.2,
+        minimumBrightness: 0.1,
+      })
+      mapA.fog.off(fogToken)
+      assertEqual(scene.fog.enabled, true, 'scene.fog.enabled 写入')
+      assertEqual(scene.fog.renderable, false, 'scene.fog.renderable 写入')
+      assertEqual(scene.fog.density, 0.0012, 'scene.fog.density 写入')
+      assertEqual(scene.fog.heightFalloff, 0.5, 'scene.fog.heightFalloff 写入')
+      assertEqual(scene.fog.maxHeight, 123456, 'scene.fog.maxHeight 写入')
+      assertEqual(scene.fog.screenSpaceErrorFactor, 1.2, 'scene.fog.screenSpaceErrorFactor 写入')
+      assertEqual(fogSnapshot.minimumBrightness, 0.1, 'fog:change 快照')
+      mapA.fog.update({ density: 0.0009 })
+      assertEqual(scene.fog.density, 0.0009, 'fog.update 写入 density')
+      assertEqual(scene.fog.heightScalar, 0.002, 'fog.update 保留未传字段')
+      assertThrows(() => mapA.fog.set({ density: -1 }), 'fog 非法 density 应报错')
+      assertThrows(() => mapA.fog.set({ fogColor: '#ffffff' }), 'fog 未知字段应报错')
+      assertEqual(mapA.fog.get().density, 0.0009, 'fog 校验失败不改已生效值')
+      mapA.fog.set(fogBefore)
+      assertEqual(mapA.fog.get(), fogBefore, 'fog 恢复原值')
+
+      // 阴影：场景级 scene.shadowMap，不触碰任何内容对象的阴影模式
+      const shadowBefore = mapA.shadow.get()
+      let shadowSnapshot
+      const shadowToken = mapA.shadow.on('change', (payload) => {
+        shadowSnapshot = payload.snapshot
+      })
+      mapA.shadow.set({
+        enabled: true,
+        darkness: 0.55,
+        size: 1024,
+        softShadows: true,
+        normalOffset: false,
+        fadingEnabled: false,
+        maximumDistance: 8000,
+      })
+      mapA.shadow.off(shadowToken)
+      assertEqual(scene.shadowMap.enabled, true, 'scene.shadowMap.enabled 写入')
+      assertEqual(scene.shadowMap.darkness, 0.55, 'scene.shadowMap.darkness 写入')
+      assertEqual(scene.shadowMap.size, 1024, 'scene.shadowMap.size 写入')
+      assertEqual(scene.shadowMap.softShadows, true, 'scene.shadowMap.softShadows 写入')
+      assertEqual(scene.shadowMap.normalOffset, false, 'scene.shadowMap.normalOffset 写入')
+      assertEqual(scene.shadowMap.fadingEnabled, false, 'scene.shadowMap.fadingEnabled 写入')
+      assertEqual(scene.shadowMap.maximumDistance, 8000, 'scene.shadowMap.maximumDistance 写入')
+      assertEqual(shadowSnapshot.size, 1024, 'shadow:change 快照')
+      mapA.shadow.update({ darkness: 0.4 })
+      assertEqual(scene.shadowMap.size, 1024, 'shadow.update 保留未传字段')
+      assertThrows(() => mapA.shadow.set({ size: 100.5 }), 'shadow.size 非整数应报错')
+      assertThrows(() => mapA.shadow.set({ shadows: true }), 'shadow 未知字段应报错')
+      mapA.shadow.set(shadowBefore)
+      assertEqual(mapA.shadow.get(), shadowBefore, 'shadow 恢复原值')
+
+      // 内置后处理：调用的是原生集合上的固定 stage，不影响自定义 stage 列表
+      const builtinBefore = mapA.postProcess.getBuiltin()
+      const customId = mapA.postProcess.add({
+        fragmentShader: `
+          uniform sampler2D colorTexture;
+          in vec2 v_textureCoordinates;
+          void main() {
+            out_FragColor = texture(colorTexture, v_textureCoordinates);
+          }
+        `,
+      })
+      let builtinSnapshot
+      let builtinChanges = 0
+      const builtinToken = mapA.postProcess.on('change', (payload) => {
+        builtinChanges += 1
+        builtinSnapshot = payload.snapshot
+      })
+      mapA.postProcess.setBuiltin({
+        tonemapper: 'filmic',
+        exposure: 1.3,
+        fxaa: true,
+        bloom: { enabled: true, contrast: 140, brightness: -0.2, delta: 1.1, sigma: 2.4, stepSize: 4 },
+        ambientOcclusion: {
+          enabled: true,
+          intensity: 2.5,
+          bias: 0.2,
+          lengthCap: 0.3,
+          directionCount: 4,
+          stepCount: 12,
+        },
+      })
+      mapA.postProcess.off(builtinToken)
+      assertEqual(builtinChanges, 1, '内置后处理只发一次 postProcess:change')
+      assertEqual(scene.postProcessStages.fxaa.enabled, true, 'FXAA 开启')
+      assertEqual(scene.postProcessStages.bloom.enabled, true, 'Bloom 开启')
+      assertEqual(scene.postProcessStages.bloom.uniforms.contrast, 140, 'Bloom contrast 写入')
+      assertEqual(scene.postProcessStages.bloom.uniforms.sigma, 2.4, 'Bloom sigma 写入')
+      assertEqual(scene.postProcessStages.ambientOcclusion.enabled, true, 'HBAO 开启')
+      assertEqual(scene.postProcessStages.ambientOcclusion.uniforms.directionCount, 4, 'HBAO directionCount 写入')
+      assertEqual(scene.postProcessStages.ambientOcclusion.uniforms.stepCount, 12, 'HBAO stepCount 写入')
+      assertEqual(scene.postProcessStages.exposure, 1.3, '曝光写入')
+      assertEqual(mapA.postProcess.list().length, 1, '内置后处理不进入自定义 stage 列表')
+      const builtinAfter = mapA.postProcess.getBuiltin()
+      assertEqual(builtinAfter.tonemapper, 'filmic', 'tonemapper 小驼峰读回')
+      assertEqual(builtinAfter.bloom.contrast, 140, '内置 Bloom 配置读回')
+      assertEqual(builtinAfter.ambientOcclusion.stepCount, 12, '内置 HBAO 配置读回')
+      assertEqual(builtinSnapshot.bloom.enabled, true, 'postProcess:change 快照为内置配置')
+      assertThrows(
+        () => mapA.postProcess.setBuiltin({ exposure: 0, fxaa: false }),
+        '内置后处理非法 exposure 应报错',
+      )
+      assertEqual(scene.postProcessStages.fxaa.enabled, true, '内置后处理校验失败不改原值')
+      assertThrows(() => mapA.postProcess.setBuiltin({ bloom: { size: 2 } }), 'Bloom 未知字段应报错')
+
+      if (scene.highDynamicRangeSupported) {
+        mapA.postProcess.setBuiltin({ hdr: true })
+        assertEqual(scene.highDynamicRange, true, 'HDR 开启')
+        assertEqual(mapA.postProcess.getBuiltin().hdr, true, 'HDR 读回')
+      } else {
+        assertThrows(() => mapA.postProcess.setBuiltin({ hdr: true }), '不支持 HDR 时应明确报错')
+        assertEqual(scene.highDynamicRange, false, 'HDR 开启失败不改变原值')
+      }
+
+      mapA.postProcess.remove(customId)
+      mapA.postProcess.setBuiltin(builtinBefore)
+      assertEqual(mapA.postProcess.getBuiltin(), builtinBefore, '内置后处理恢复原值')
+      assertEqual(mapA.postProcess.list().length, 0, '自定义 stage 生命周期不受内置后处理影响')
+
+      const modules = new Set(anyEvents.map((payload) => payload.module))
+      for (const module of ['atmosphere', 'fog', 'shadow', 'postProcess']) {
+        assert(modules.has(module), `onAny 收到 ${module} 地图级事件`)
+      }
+    } finally {
+      mapA.offChange(changeToken)
+      mapA.offAny(anyToken)
+    }
+    assertEqual(nonContentChanges, 0, '大气/雾/阴影/内置后处理不进入 onChange')
+  })
+
+  await runStep('大气：Viewer 无 skyAtmosphere 时按需创建', async () => {
+    const host = document.createElement('div')
+    host.style.width = '320px'
+    host.style.height = '240px'
+    document.body.appendChild(host)
+    let probe
+    try {
+      probe = await sdk.createMap({
+        container: host,
+        clientId: 'atmosphere-probe',
+        viewerOptions: { skyAtmosphere: false },
+      })
+      const probeViewer = probe.getViewer()
+      assertEqual(probeViewer.scene.skyAtmosphere, undefined, 'skyAtmosphere:false 创建时没有 skyAtmosphere')
+      const before = probe.atmosphere.get()
+      assertEqual(before.sky.show, false, '缺少 skyAtmosphere 时 get 将天空组呈现为关闭')
+      assertEqual(before.sky.lightIntensity, 50, '缺少 skyAtmosphere 时回显 Cesium 默认强度')
+
+      probe.atmosphere.set({ sky: { lightIntensity: 33 } })
+      assert(probeViewer.scene.skyAtmosphere, '首次 set sky 按需创建 skyAtmosphere')
+      assertEqual(probeViewer.scene.skyAtmosphere.show, false, '按需创建时不因只设强度而自动显示天空')
+      assertEqual(probeViewer.scene.skyAtmosphere.atmosphereLightIntensity, 33, '按需创建后光强写入')
+      probe.atmosphere.set({ sky: { show: true } })
+      assertEqual(probeViewer.scene.skyAtmosphere.show, true, '显式 show:true 才显示天空')
+      probe.atmosphere.set(before)
+      assertEqual(probeViewer.scene.skyAtmosphere.show, false, '恢复 before 后天空处于关闭状态')
+      assertEqual(probe.atmosphere.get(), before, '缺少 skyAtmosphere 时的大气快照可完整恢复')
+    } finally {
+      if (probe && !probe.isDestroyed()) probe.destroy()
+      host.remove()
+    }
   })
 
   await runStep('batch 聚合 onChange', async () => {
@@ -1464,6 +2028,31 @@ async function run() {
       mapA.tileset.update('ts1', { tilesetOptions: { maximumScreenSpaceError: 12 } }),
     )
     assertEqual(mapB.tileset.get('ts1').style.options.maximumScreenSpaceError, 12, 'B 端 tileset 配置更新')
+    await applyAndCheck(() => mapA.tileset.setStyle('ts1', { color: 'color("orange")' }))
+    assertEqual(mapB.tileset.getStyle('ts1').color, 'color("orange")', 'B 端 3D Tiles 样式同步')
+    await applyAndCheck(() =>
+      mapA.tileset.update('ts1', {
+        tileStyle: null,
+        customShader: {
+          fragmentShaderText:
+            'void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) { material.diffuse = vec3(0.2, 0.7, 0.9); }',
+        },
+      }),
+    )
+    assertEqual(mapB.tileset.getStyle('ts1'), null, 'B 端清除样式同步')
+    assertEqual(
+      mapB.tileset.getCustomShader('ts1')?.fragmentShaderText,
+      'void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) { material.diffuse = vec3(0.2, 0.7, 0.9); }',
+      'B 端 CustomShader 同步',
+    )
+    await applyAndCheck(() =>
+      mapA.tileset.setClippingPlanes('ts1', {
+        planes: [{ normal: { x: 0, y: 0, z: 2 }, distance: 20 }],
+        edgeColor: '#00e5ff',
+        edgeWidth: 2,
+      }),
+    )
+    assertEqual(mapB.tileset.getClippingPlanes('ts1')?.planes[0]?.distance, 10, 'B 端裁剪平面同步并保留归一化')
     const readyAForDsUpdate = waitEvent(mapA, 'dataSource:ready', 8000)
     const readyBForDsUpdate = waitEvent(mapB, 'dataSource:ready', 8000)
     await applyAndCheck(() => mapA.dataSource.update('ds-main', { options: { markerSize: 28 } }))

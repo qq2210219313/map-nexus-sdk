@@ -13,7 +13,7 @@ window.DEMO_CONFIG = {
    *
    * type:
    *   - 'tms'：TileMapService，url 指向包含 tilemapresource.xml 的目录
-   *             （默认使用随 SDK 分发的离线 NaturalEarthII 世界底图）
+   *             （随 SDK 分发的离线 NaturalEarthII 世界底图即此类型）
    *   - 'url'：XYZ / URL 模板，例如 '/tiles/{z}/{x}/{y}.png'
    * url: 服务目录或模板地址
    * fileExtension: 仅 tms 使用，瓦片扩展名（默认 png；NaturalEarthII 为 jpg）
@@ -22,32 +22,38 @@ window.DEMO_CONFIG = {
    * subdomains: 仅 url 使用，可选的子域列表，模板中用 {s} 引用
    */
   tile: {
-    type: 'tms',
-    url: '/cesium-static/Assets/Textures/NaturalEarthII',
-    fileExtension: 'jpg',
-    credit: 'Natural Earth II — public domain',
+    // 当前底图：谷歌全球卫星影像（无偏移 XYZ 瓦片，全球覆盖，无需密钥）。
+    // {s} 由 subdomains 中的 mt0–mt3 轮流替换，{z}/{x}/{y} 由 Cesium 按 Web 墨卡托瓦片编号填充。
+    // 谷歌瓦片服务允许跨域访问，因此浏览器可以直接加载；国内网络需要能访问 google.com。
+    // 想看谷歌地形底图可把 lyrs=s 换成 lyrs=p（带注记）或 lyrs=t（无注记），但它只是图片。
+    type: 'url',
+    url: 'https://{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',
+    subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
+    credit: 'Google',
+    // 谷歌卫星影像全球范围可用层级为 0–20，超出范围不再发请求。
     minimumLevel: 0,
-    maximumLevel: 2,
+    maximumLevel: 20,
   },
 
   /**
    * 默认高程（地形）。所有由本 Demo 创建 / 重建的地图都会读取这里。
    *
    * type:
-   *   - 'ellipsoid'：不加载外部高程，使用 WGS84 椭球（默认，离线可用）
+   *   - 'ellipsoid'：不加载外部高程，使用 WGS84 椭球（离线可用）
    *   - 'url'：Cesium Terrain，需在 url 填地形服务地址
    *   - 'arcgis'：ArcGIS 高程服务，在 url 填 ImageServer 地址，可选 token
    *   - 'ion'：Cesium Ion 地形，需 assetId，可选 accessToken
    *
-   * 示例（改用在线高程时把 type / url 换成下面的值）：
-   *   type: 'arcgis',
-   *   url: 'https://elevation3d.arcgis.com/arcgis/rest/services/WorldElevation3D/Terrain3D/ImageServer'
+   * 谷歌没有公开的全球高程瓦片（DEM）服务：lyrs=t 只是带等高线的地形晕渲图片，
+   * 不含可参与几何计算的高程值，不能作为地形 Provider。因此全球真实高程仍使用
+   * 无需密钥的 ArcGIS WorldElevation3D 全球服务；如需换成自建/其他 Cesium Terrain
+   * 服务，把 type 改为 'url' 并填写对应地址即可。
    *
    * requestVertexNormals / requestWaterMask：url / ion 地形是否请求法线、水面掩膜
    */
   elevation: {
-    type: 'ellipsoid',
-    url: '',
+    type: 'arcgis',
+    url: 'https://elevation3d.arcgis.com/arcgis/rest/services/WorldElevation3D/Terrain3D/ImageServer',
     requestVertexNormals: false,
     requestWaterMask: false,
   },

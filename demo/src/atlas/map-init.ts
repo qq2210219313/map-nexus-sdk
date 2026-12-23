@@ -10,12 +10,12 @@ import type { CreateMapOptions, MapConfig, ViewerConfig } from 'xingshu-sdk'
 
 export const INIT_METHOD_ID = 'createMap.init'
 
-export type InitValue = string | number | boolean
+type InitValue = string | number | boolean
 export type InitValues = Record<string, InitValue>
-export type InitGroupId = 'basic' | 'config' | 'widgets' | 'scene' | 'loop' | 'inject'
-export type InitParamKind = 'readonly' | 'text' | 'number' | 'toggle' | 'select' | 'code'
+type InitGroupId = 'basic' | 'config' | 'widgets' | 'scene' | 'loop' | 'inject'
+type InitParamKind = 'readonly' | 'text' | 'number' | 'toggle' | 'select' | 'code'
 
-export interface InitSelectOption {
+interface InitSelectOption {
   value: string
   label: string
 }
@@ -496,8 +496,8 @@ const VIEWER_PARAMS: InitParamDef[] = [
     'terrainProvider',
     '地形提供器',
     'TerrainProvider',
-    '地形提供器实例，例如异步创建完成的 CesiumTerrainProvider。Demo 默认由 public/config.js 的 elevation 生成并设置（默认 ellipsoid 不加载真实高程）；需要自定义实例时通过代码传入，且不要与 terrain 同时指定。',
-    'Demo：public/config.js 的 elevation；Cesium 默认 EllipsoidTerrainProvider',
+    '地形提供器实例，例如异步创建完成的 CesiumTerrainProvider。Demo 默认由 public/config.js 的 elevation 生成并设置（当前为 ArcGIS 全球高程）；需要自定义实例时通过代码传入，且不要与 terrain 同时指定。',
+    'Demo：public/config.js 的 elevation（默认 ArcGIS 全球高程）；Cesium 默认 EllipsoidTerrainProvider',
     { group: 'inject', kind: 'code' },
   ),
   viewer(
@@ -604,8 +604,6 @@ const VIEWER_PARAM_KEYS = [
 // 编译期兜底：Cesium 升级后若 Viewer 新增了选项而这里没补文档，pnpm typecheck 会直接报错。
 type MissingViewerOption = Exclude<ViewerOptionKey, (typeof VIEWER_PARAM_KEYS)[number]>
 type MissingConfigKey = Exclude<ConfigKey, 'maxEntitiesPerLayer' | 'maxLayers' | 'visibilitySwitchThresholdMs' | 'cameraChangeThrottleMs' | 'clockChangeThrottleMs'>
-export const INIT_SCHEMA_COVERAGE: MissingViewerOption extends never ? (MissingConfigKey extends never ? true : never) : never = true
-
 export const INIT_GROUPS: readonly InitGroupDef[] = [
   { id: 'basic', index: '02', title: '基础入口', subtitle: 'createMap(options) 的容器、实例标识与静态资源地址。' },
   { id: 'config', index: '03', title: 'SDK 地图核心配置 · MapConfig', subtitle: '容量、告警与事件节流。全部数值都可以在初始化时传入；大小写和字段名已与 SDK 对齐。' },
@@ -615,9 +613,9 @@ export const INIT_GROUPS: readonly InitGroupDef[] = [
   { id: 'inject', index: '07', title: '高级与实例注入参数 · 需代码接入', subtitle: '这一类接收类实例、DOM 或渲染上下文（或如 requestRenderMode 会改变当前 Demo 的渲染方式），无法安全地做成表单；向导逐项展示类型、用途与默认值，并给出代码接入说明。' },
 ]
 
-export const INIT_PARAMS: readonly InitParamDef[] = [...BASIC_PARAMS, ...CONFIG_PARAMS, ...VIEWER_PARAMS]
+export const INIT_PARAMS = [...BASIC_PARAMS, ...CONFIG_PARAMS, ...VIEWER_PARAMS] satisfies readonly InitParamDef[] &
+  (MissingViewerOption extends never ? (MissingConfigKey extends never ? unknown : never) : never)
 export const INIT_PARAM_BY_KEY = new Map(INIT_PARAMS.map((item) => [item.key, item]))
-export const INIT_VIEWER_PARAMS = VIEWER_PARAMS
 export const INIT_VIEWER_PARAM_COUNT = VIEWER_PARAMS.length
 export const INIT_VISUAL_EDITABLE_COUNT = INIT_PARAMS.filter((item) => item.kind !== 'readonly' && item.kind !== 'code').length
 export const INIT_CODE_ONLY_COUNT = INIT_PARAMS.filter((item) => item.kind === 'code').length
@@ -739,7 +737,7 @@ export function createDefaultInitValues(): InitValues {
   return getPresetValues('atlas')
 }
 
-export function initValuesSignature(values: InitValues): string {
+function initValuesSignature(values: InitValues): string {
   return JSON.stringify(Object.keys(values).sort().map((key) => [key, values[key]]))
 }
 
@@ -919,7 +917,7 @@ export const INIT_CAPABILITIES: readonly InitCapabilityGroup[] = [
       { name: 'map.layer', label: '图层管理', description: '图层新增、读取、更新、删除、主图层、显隐、聚合与图层内对象查询。' },
       { name: 'map.entity', label: '实体注册表', description: '17 种实体的创建、读取、更新、显隐、迁移、删除与按图层查询。' },
       { name: 'map.primitive', label: 'Primitive 图元', description: '原生图元的创建、读取、更新、删除与批量清理。' },
-      { name: 'map.tileset', label: '3D Tiles 瓦片', description: '3D Tiles 的加载、读取、更新与移除，加载结果通过事件通知。' },
+      { name: 'map.tileset', label: '3D Tiles 瓦片', description: '3D Tiles 瓦片的加载、样式、CustomShader、裁剪平面、要素拾取、更新与移除，加载结果通过事件通知。' },
       { name: 'map.dataSource', label: '数据源', description: 'GeoJSON 等数据源的加载、要素查询、单要素显隐 / 重命名 / 移除。' },
       { name: 'map.raw', label: '原生绘制通道', description: '绕过注册表与图层，直接创建 Cesium 原生 Entity 的逃生通道。' },
     ],
@@ -928,10 +926,11 @@ export const INIT_CAPABILITIES: readonly InitCapabilityGroup[] = [
     title: '场景与交互',
     kicker: 'SCENE & INPUT',
     items: [
-      { name: 'map.imagery / map.terrain', label: '影像与地形', description: '读取、设置、更新、显隐与移除影像层，设置与更新地形 provider。' },
+      { name: 'map.imagery / map.terrain', label: '影像瓦片与地形', description: '读取、设置、更新、显隐与移除影像瓦片，设置与更新地形 provider。' },
       { name: 'map.skybox / map.lighting', label: '天空盒与光照', description: '天空盒读取 / 设置 / 更新；光照环境开关读取与切换。' },
+      { name: 'map.atmosphere / map.fog / map.shadow', label: '大气、雾与阴影', description: '天空 / 地表 / 内容三组大气、原生距离雾与场景级阴影地图的读取和更新。' },
       { name: 'map.camera / map.clock', label: '相机与时钟', description: '相机读取、立即设置、飞行动画；时钟读取、设置、开始与暂停。' },
-      { name: 'map.postProcess / map.sceneEvent', label: '后处理与场景事件', description: 'GLSL 后处理 stage 的增删改查；相机、场景、渲染等事件订阅。' },
+      { name: 'map.postProcess / map.sceneEvent', label: '后处理与场景事件', description: 'GLSL 后处理 stage 的增删改查、原生 FXAA / Bloom / HBAO / HDR；相机、场景、渲染等事件订阅。' },
       { name: 'map.mouseEvent / map.utils', label: '鼠标事件与坐标工具', description: '点击、移动、拾取、订阅管理；经纬高、笛卡尔与屏幕坐标互换。' },
       { name: 'map.getViewer()', label: '底层 Viewer', description: '拿到 Cesium.Viewer 逃生通道，可使用所有 Cesium 原生能力。' },
     ],

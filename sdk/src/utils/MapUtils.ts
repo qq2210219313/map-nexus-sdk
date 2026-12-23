@@ -1,6 +1,6 @@
 import * as Cesium from 'cesium'
 import type { Cartesian3Like, LngLatHeight } from '../types/public'
-import { cartesianToLngLat, fromCartesian3Like, toCartesian3, toCartesian3Like } from './coord'
+import { cartesianToLngLat, fromCartesian3Like, toCartesian3Like } from './coord'
 
 /** 坐标工具：经纬度/笛卡尔使用纯对象，不向业务暴露 Cesium 对象 */
 export class MapUtils {

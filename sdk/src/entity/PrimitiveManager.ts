@@ -167,6 +167,13 @@ export class PrimitiveManager {
     this.registry.setSelfVisible(id, visible)
   }
 
+  /** 仅检查 primitive 对象是否存在（entity 类型即使 id 相同也返回 false）。 */
+  has(id: string): boolean {
+    this.assertAlive()
+    const info = this.registry.get(id)
+    return Boolean(info && info.type.startsWith('primitive:'))
+  }
+
   listByLayer(layerId: string): EntityInfo[] {
     this.assertAlive()
     return this.registry.listByLayer(layerId).filter((info) => info.type.startsWith('primitive:'))

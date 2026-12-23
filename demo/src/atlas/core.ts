@@ -11,19 +11,10 @@ export function param(
   return { name, type, description, required, ...(defaultValue === undefined ? {} : { defaultValue }) }
 }
 
-export const STAGE_FLOOR = `const stage = map.entity.rectangle({
-  id: 'atlas-stage',
-  style: {
-    coordinates: { west: ORIGIN.lng - 0.026, south: ORIGIN.lat - 0.022, east: ORIGIN.lng + 0.026, north: ORIGIN.lat + 0.022 },
-    height: 0,
-    fill: true,
-    fillColor: '#061321e6',
-    outline: true,
-    outlineColor: '#286487',
-    outlineWidth: 1,
-  },
-})`
-
+/**
+ * 示例共用的中文标注助手。
+ * 只负责解释当前示例展示的对象与参数，不再绘制背景底板或装饰几何。
+ */
 export const CAPTION_HELPER = `const caption = (id, text, dx, dy, color = '#d8f8ff', height = 120) =>
   map.entity.label({
     id,
@@ -43,10 +34,7 @@ export const CAPTION_HELPER = `const caption = (id, text, dx, dy, color = '#d8f8
     },
   })`
 
-/** 默认相机：既能看到阵列，又保留斜视纵深。 */
-export const SHOWCASE_CAMERA = `map.camera.setView(targetView(ORIGIN.lng, ORIGIN.lat, 5600, -52))`
-
-export const NEON_SHADER = [
+const NEON_SHADER = [
   'uniform sampler2D colorTexture;',
   'uniform float amount;',
   'in vec2 v_textureCoordinates;',
@@ -69,15 +57,17 @@ export const NEON_SHADER = [
   '}',
 ].join('\n')
 
-/** 生成「先建对象、再更新 / 删除」类示例共用的场景底板。 */
+/** 生成「先建对象、再更新 / 删除」类示例：仅注入中文标注助手与当前方法的示例主体。 */
 export function withStage(body: string, cameraHeight = 5600, pitch = -52): string {
-  return `${STAGE_FLOOR}\n\n${CAPTION_HELPER}\n\n${body}\n\n${SHOWCASE_CAMERA.replace('5600', String(cameraHeight)).replace('-52', String(pitch))}`
+  return `${CAPTION_HELPER}\n\n${body}\n\nmap.camera.setView(targetView(ORIGIN.lng, ORIGIN.lat, ${cameraHeight}, ${pitch}))`
 }
 
+/**
+ * 后处理示例专用：示例自身的 fragmentShader 就是要演示的 API 对象，
+ * 因此保留 stage 的添加与清理，但同样不绘制背景底板。
+ */
 export function withNeonStage(body: string): string {
   const lines = [
-    STAGE_FLOOR,
-    '',
     CAPTION_HELPER,
     '',
     'const SHADER = [',
@@ -94,7 +84,7 @@ export function withNeonStage(body: string): string {
     '',
     body,
     '',
-    SHOWCASE_CAMERA,
+    'map.camera.setView(targetView(ORIGIN.lng, ORIGIN.lat, 5600, -52))',
   ]
   return lines.join('\n')
 }

@@ -37,7 +37,7 @@ export const LAYER_METHODS: MethodSeed[] = [
     title: '新建图层',
     summary: '覆盖默认图层、显式 id / name / description、隐藏创建与 meta 四组场景。',
     description:
-      'LayerManager.add 只有 options 一个入参，且可以完全不传。示例创建 4 个图层：默认参数、显式全字段、visible:false、附带 meta；再向其中一个图层绑定点、线，验证 id 返回值和图层归属。',
+      'LayerManager.add 只有 options 一个入参，且可以完全不传。示例创建 4 个图层：默认参数、显式全字段、visible:false、附带 meta；再向其中两个图层绑定对象，验证 id 返回值和图层归属。',
     returns: 'string — 新图层的 id。主图层不变，需要切换请调用 setMain。',
     params: ADD_PARAMS,
     scenarios: ['完全不传参数', '显式 id / name / description', 'visible:false 隐藏创建', 'meta 元数据', '向新图层绑定对象'],
@@ -53,7 +53,6 @@ const hiddenId = map.layer.add({ id: 'atlas-layer-hidden', name: '初始隐藏',
 const extraId = map.layer.add({ id: 'atlas-layer-extra', name: '对象归属验证', meta: { owner: 'atlas' } })
 
 map.entity.point({ id: 'atlas-layer-point', layerId: fullId, position: at(-0.010, 0, 90), style: { pixelSize: 26, color: '#5ee8ff', outlineColor: '#ffffff', outlineWidth: 2 } })
-map.entity.polyline({ id: 'atlas-layer-line', layerId: fullId, positions: [at(-0.004, -0.008, 60), at(0.007, 0, 140), at(0.016, 0.008, 80)], style: { width: 8, color: '#ffcf70' } })
 map.entity.point({ id: 'atlas-layer-extra-point', layerId: extraId, position: at(0.010, -0.008, 70), style: { pixelSize: 26, color: '#a78bfa', outlineColor: '#ffffff', outlineWidth: 2 } })
 
 log('自动 id=' + autoId + '；显式 id=' + fullId + '；隐藏层=' + hiddenId)
@@ -80,7 +79,7 @@ const info = map.layer.get(id)
 log('get → id=' + info.id + '，name=' + info.name + '，visible=' + info.visible)
 log('description=' + info.description + '，meta=' + JSON.stringify(info.meta))
 log('不存在的图层 → ' + map.layer.get('atlas-missing-layer'))
-caption('atlas-layer-get-tag', 'get("' + id + '") → ' + info.name, 0, -0.012, '#d5f8ff')`,
+caption('atlas-layer-get-tag', '读取图层：' + info.name, 0, -0.012, '#d5f8ff')`,
   }),
   layer({
     id: 'list',
@@ -97,7 +96,7 @@ map.layer.add({ id: 'atlas-list-c', name: '图层 C', visible: false })
 const rows = map.layer.list()
 log('共 ' + rows.length + ' 层：' + rows.map((item) => item.id + ' / ' + item.name + ' / order=' + item.order).join('；'))
 log('主图层在列表中：' + rows.some((item) => item.id === map.layer.getMain()))
-caption('atlas-layer-list-tag', 'list() → ' + rows.length + ' layers', 0, -0.012, '#d5f8ff')`,
+caption('atlas-layer-list-tag', '图层列表：共 ' + rows.length + ' 层', 0, -0.012, '#d5f8ff')`,
   }),
   layer({
     id: 'getMain',
@@ -112,7 +111,7 @@ caption('atlas-layer-list-tag', 'list() → ' + rows.length + ' layers', 0, -0.0
 const id = map.entity.point({ id: 'atlas-main-point', position: at(0, 0, 90), style: { pixelSize: 26, color: '#5ee8ff', outlineColor: '#ffffff' } })
 log('主图层=' + main + '，未传 layerId 的点归属=' + map.entity.get(id).layerId)
 log('两者相等：' + (main === map.entity.get(id).layerId))
-caption('atlas-layer-main-tag', 'getMain() → ' + main, 0, -0.012, '#d5f8ff')`,
+caption('atlas-layer-main-tag', '当前主图层：' + main, 0, -0.012, '#d5f8ff')`,
   }),
   layer({
     id: 'setMain',
@@ -129,7 +128,7 @@ map.layer.setMain(next)
 map.entity.point({ id: 'atlas-main-next-point', position: at(0, 0, 90), style: { pixelSize: 28, color: '#ffcf70', outlineColor: '#ffffff', outlineWidth: 2 } })
 log('主图层：' + before + ' → ' + map.layer.getMain())
 log('新点的 layerId=' + map.entity.get('atlas-main-next-point').layerId)
-caption('atlas-layer-setmain-tag', 'setMain → ' + next, 0, -0.012, '#ffe2a6')`,
+caption('atlas-layer-setmain-tag', '切换后的主图层：' + next, 0, -0.012, '#ffe2a6')`,
   }),
   layer({
     id: 'getEntities',
@@ -202,7 +201,7 @@ map.layer.setVisible(layerId, false)
 log('setVisible(false) → visible=' + map.layer.get(layerId).visible + '，对象仍为 ' + map.layer.getEntities(layerId).length + ' 个')
 map.layer.setVisible(layerId, true)
 log('setVisible(true) → visible=' + map.layer.get(layerId).visible)
-caption('atlas-layer-visible-tag', 'setVisible(false → true) · 对象数量不变', 0, -0.013, '#ffe2a6')`,
+caption('atlas-layer-visible-tag', '隐藏再显示：对象数量不变', 0, -0.013, '#ffe2a6')`,
   }),
   layer({
     id: 'rename',
@@ -224,7 +223,7 @@ log('只改 name：' + info.name + ' / ' + info.description)
 map.layer.rename(id, '霓虹命名空间', '同时更新说明，可见于 get 返回值')
 info = map.layer.get(id)
 log('同时改两项：' + info.name + ' / ' + info.description)
-caption('atlas-layer-rename-tag', 'rename → ' + info.name, 0, -0.012, '#d5f8ff')`,
+caption('atlas-layer-rename-tag', '重命名后：' + info.name, 0, -0.012, '#d5f8ff')`,
   }),
   layer({
     id: 'setClustering',
@@ -269,7 +268,7 @@ map.layer.setClustering(id, {
 })
 log('cluster 配置：' + JSON.stringify(map.layer.getClustering(id)))
 log('聚合图层对象数=' + map.layer.getEntities(id).length + '；拖远相机可观察聚簇数字')
-caption('atlas-layer-cluster-tag', 'setClustering → 7 个字段全部开启', 0, -0.016, '#d5f8ff')`,
+caption('atlas-layer-cluster-tag', '点聚合已开启：7 个配置字段全部写入', 0, -0.016, '#d5f8ff')`,
     camera: [4700, -56],
   }),
   layer({
@@ -288,7 +287,7 @@ map.layer.moveUp(ids[2])
 log('上移 C：' + order())
 map.layer.moveUp(ids[2])
 log('再上移 C：' + order())
-caption('atlas-layer-up-tag', 'moveUp(C) × 2 → C → A → B', 0, -0.012, '#ffe2a6')`,
+caption('atlas-layer-up-tag', '上移 C 两次后的顺序：C → A → B', 0, -0.012, '#ffe2a6')`,
   }),
   layer({
     id: 'moveDown',
@@ -306,7 +305,7 @@ map.layer.moveDown(ids[0])
 log('下移 A：' + order())
 map.layer.moveDown(ids[0])
 log('再下移 A：' + order())
-caption('atlas-layer-down-tag', 'moveDown(A) × 2 → B → C → A', 0, -0.012, '#b8ffe6')`,
+caption('atlas-layer-down-tag', '下移 A 两次后的顺序：B → C → A', 0, -0.012, '#b8ffe6')`,
   }),
   layer({
     id: 'setMeta',
@@ -327,7 +326,7 @@ map.layer.setMeta(id, ['array', 2, true])
 log('数组 → ' + JSON.stringify(map.layer.getMeta(id)))
 map.layer.setMeta(id, { nested: { owner: 'atlas', active: false }, list: [1, 2, 3] })
 log('最终 → ' + JSON.stringify(map.layer.getMeta(id)))
-caption('atlas-layer-meta-tag', 'setMeta → 整体替换 · getMeta → ' + JSON.stringify(map.layer.getMeta(id)), -0.004, -0.014, '#d5f8ff')`,
+caption('atlas-layer-meta-tag', '整体替换 meta：' + JSON.stringify(map.layer.getMeta(id)), -0.004, -0.014, '#d5f8ff')`,
   }),
   layer({
     id: 'setMetaKey',
@@ -347,7 +346,7 @@ map.layer.setMetaKey(id, 'revision', 2)
 log('更新已有 key：' + JSON.stringify(map.layer.getMeta(id)))
 map.layer.setMetaKey(id, 'owner', 'method-atlas')
 log('新增 key：' + JSON.stringify(map.layer.getMeta(id)))
-caption('atlas-layer-metakey-tag', 'setMetaKey("revision", 2) → theme 保留', 0, -0.012, '#d5f8ff')`,
+caption('atlas-layer-metakey-tag', '更新 revision 后，theme 字段保留', 0, -0.012, '#d5f8ff')`,
   }),
   layer({
     id: 'deleteMetaKey',
@@ -366,7 +365,7 @@ map.layer.deleteMetaKey(id, 'legacy')
 log('删除 legacy：' + JSON.stringify(map.layer.getMeta(id)))
 map.layer.deleteMetaKey(id, 'missing')
 log('删除 missing 后：' + JSON.stringify(map.layer.getMeta(id)))
-caption('atlas-layer-deletekey-tag', 'deleteMetaKey("legacy") → 其余字段保留', 0, -0.012, '#d5f8ff')`,
+caption('atlas-layer-deletekey-tag', '删除 legacy 后，其余字段保留', 0, -0.012, '#d5f8ff')`,
   }),
   layer({
     id: 'getClustering',
@@ -402,6 +401,6 @@ const id = map.entity.point({ id: 'atlas-move-entity', layerId: a, position: at(
 log('移动前 A=' + map.layer.getEntities(a).length + '，B=' + map.layer.getEntities(b).length)
 map.layer.moveEntity(id, b)
 log('移动后 A=' + map.layer.getEntities(a).length + '，B=' + map.layer.getEntities(b).length + '，layerId=' + map.entity.get(id).layerId)
-caption('atlas-layer-move-tag', 'moveEntity → ' + b, 0, -0.012, '#d5f8ff')`,
+caption('atlas-layer-move-tag', '对象已迁移到图层：' + b, 0, -0.012, '#d5f8ff')`,
   }),
 ]

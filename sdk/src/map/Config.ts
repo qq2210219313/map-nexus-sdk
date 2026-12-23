@@ -8,7 +8,7 @@ export const DEFAULT_CONFIG: Readonly<MapConfig> = Object.freeze({
   clockChangeThrottleMs: 0,
 })
 
-export function validateConfig(patch: Partial<MapConfig>, base: MapConfig): MapConfig {
+function validateConfig(patch: Partial<MapConfig>, base: MapConfig): MapConfig {
   const result: MapConfig = { ...base }
   for (const key of Object.keys(patch) as Array<keyof MapConfig>) {
     const value = patch[key]

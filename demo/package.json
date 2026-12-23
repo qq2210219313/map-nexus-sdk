@@ -20,7 +20,6 @@
     "@codemirror/theme-one-dark": "^6.1.3",
     "@codemirror/view": "^6.44.3",
     "@lezer/common": "1.5.7",
-    "@lezer/javascript": "1.5.8",
     "cesium": "1.148.1",
     "codemirror": "^6.0.2",
     "xingshu-sdk": "workspace:*"

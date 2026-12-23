@@ -79,7 +79,7 @@ function arrayElements(node: SyntaxNode): SyntaxNode[] {
  * 找出文档中所有“经纬高”数组：恰好三个元素，且每个元素都是数值表达式。
  * 例如 [CENTER.lng - 0.009, CENTER.lat - 0.006, 0]、[10, 20, 0]。
  */
-export function findCoordinateArrays(state: EditorState): ArrayRange[] {
+function findCoordinateArrays(state: EditorState): ArrayRange[] {
   const ranges: ArrayRange[] = []
   syntaxTree(state).iterate({
     enter: (ref) => {
@@ -94,7 +94,7 @@ export function findCoordinateArrays(state: EditorState): ArrayRange[] {
 }
 
 /** 将拾取结果格式化为编辑器里的 [lng, lat, height] 字面量 */
-export function formatPickedCoordinate(value: PickedCoordinate): string {
+function formatPickedCoordinate(value: PickedCoordinate): string {
   const round = (input: number, digits: number): number => {
     const factor = 10 ** digits
     const result = Math.round((input + Number.EPSILON) * factor) / factor

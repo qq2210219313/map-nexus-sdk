@@ -4,11 +4,13 @@ import type { EntityRegistry } from '../entity/EntityRegistry'
 import type {
   Cartesian3Like,
   EntityInfo,
-  LngLatHeight,
   MouseEventPayload,
+  ObjectPickResult,
   PickResult,
 } from '../types/public'
-import { cartesianToLngLat, fromCartesian3Like, toCartesian3Like } from '../utils/coord'
+import { cartesianToLngLat, toCartesian3Like } from '../utils/coord'
+import { pickWorldPosition } from './pickWorld'
+import { asPickedTilesetFeature, toTilesetFeaturePickResult } from './tilesetFeaturePick'
 
 type MouseType = 'leftClick' | 'rightClick' | 'move'
 
@@ -84,13 +86,22 @@ export class MouseEventManager {
     }
     const windowPosition = new Cesium.Cartesian2(screen.x, screen.y)
     const picked = this.viewer.scene.drillPick(windowPosition, 10)
-    const worldCartesian = this.pickWorldPosition(windowPosition, picked)
+    const worldCartesian = pickWorldPosition(this.viewer, windowPosition, picked)
     const world: Cartesian3Like = worldCartesian
       ? toCartesian3Like(worldCartesian)
       : { x: 0, y: 0, z: 0 }
     const result: PickResult[] = []
     const seen = new Set<string>()
+    const seenTileFeatures = new Set<object>()
     for (const item of picked) {
+      const tileFeature = asPickedTilesetFeature(item)
+      if (tileFeature) {
+        if (seenTileFeatures.has(tileFeature) || !worldCartesian) continue
+        seenTileFeatures.add(tileFeature)
+        const tilePick = toTilesetFeaturePickResult(tileFeature, { x: screen.x, y: screen.y }, worldCartesian, this.registry)
+        if (tilePick) result.push(tilePick)
+        continue
+      }
       const pickedEntity = resolvePickedEntity(item)
       let info: EntityInfo | null = null
       let key = ''
@@ -112,7 +123,13 @@ export class MouseEventManager {
       // 隐藏图层中的对象不返回（防御性过滤，不依赖 Cesium 拾取细节）
       if (!this.layer.isVisible(info.layerId)) continue
       seen.add(key)
-      result.push({ ...info, screen: { x: screen.x, y: screen.y }, mouse: { x: screen.x, y: screen.y }, world })
+      result.push({
+        ...info,
+        type: info.type as ObjectPickResult['type'],
+        screen: { x: screen.x, y: screen.y },
+        mouse: { x: screen.x, y: screen.y },
+        world,
+      })
     }
     return result
   }
@@ -174,7 +191,7 @@ export class MouseEventManager {
       screen: { x: position.x, y: position.y },
       ...(source.pointerEvent ? { nativeEvent: source.pointerEvent as MouseEvent } : {}),
     }
-    const cartesian = this.pickWorldPosition(position, [])
+    const cartesian = pickWorldPosition(this.viewer, position, [])
     if (cartesian) {
       payload.cartesian = toCartesian3Like(cartesian)
       payload.lngLat = cartesianToLngLat(cartesian)
@@ -189,30 +206,6 @@ export class MouseEventManager {
     }
   }
 
-  private pickWorldPosition(
-    windowPosition: Cesium.Cartesian2,
-    picked: readonly unknown[],
-  ): Cesium.Cartesian3 | undefined {
-    const { scene, camera } = this.viewer
-    try {
-      const depth = scene.pickPosition(windowPosition)
-      if (depth) return depth
-    } catch {
-      // pickPosition 需要 depthTexture 支持，失败时走地球表面拾取
-    }
-    const ray = camera.getPickRay(windowPosition)
-    if (ray) {
-      const globeHit = scene.globe.pick(ray, scene)
-      if (globeHit) return globeHit
-    }
-    for (const item of picked) {
-      const position = (item as { position?: unknown })?.position
-      if (position && typeof position === 'object' && 'x' in position && 'y' in position && 'z' in position) {
-        return position as Cesium.Cartesian3
-      }
-    }
-    return undefined
-  }
 }
 
 function resolvePickedObjectId(picked: unknown): string | null {
@@ -230,5 +223,3 @@ function resolvePickedEntity(picked: unknown): Cesium.Entity | null {
   const id = (picked as { id?: unknown }).id
   return id instanceof Cesium.Entity ? id : null
 }
-
-export type { EntityInfo, LngLatHeight }

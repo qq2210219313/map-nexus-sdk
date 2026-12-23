@@ -1,6 +1,6 @@
 /** 实例内 id 生成：带 clientId 前缀，避免多端场景同步时自动生成 id 冲突 */
 
-export function createDefaultClientId(): string {
+function createDefaultClientId(): string {
   const cryptoObj = typeof globalThis !== 'undefined' ? globalThis.crypto : undefined
   let random: string
   if (cryptoObj && typeof cryptoObj.getRandomValues === 'function') {

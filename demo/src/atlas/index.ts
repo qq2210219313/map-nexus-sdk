@@ -1,5 +1,5 @@
-import { DATASOURCE_METHODS, PRIMITIVE_METHODS, TILESET_METHODS } from './content-extra'
-import { ENTITY_ADD_GROUPS } from './entity'
+import { DATASOURCE_METHODS, TILESET_METHODS } from './content-extra'
+import { ENTITY_GROUPS } from './entity'
 import { CORE_METHODS, INPUT_MODULES } from './input-core'
 import { LAYER_METHODS } from './layer'
 import {
@@ -9,6 +9,7 @@ import {
   generateInitCode,
 } from './map-init'
 import { POINT_METHODS } from './point'
+import { PRIMITIVE_GROUPS } from './primitive'
 import { SCENE_MODULES } from './scene'
 import type {
   CategorySeed,
@@ -21,20 +22,8 @@ import type {
   ModuleSeed,
 } from './types'
 
-export type {
-  CategorySeed,
-  DemoCategory,
-  DemoGroup,
-  DemoMethod,
-  DemoModule,
-  DemoTone,
-  EntityGroupSeed,
-  MethodSeed,
-  ModuleSeed,
-  ParamDoc,
-} from './types'
+export type { DemoCategory, DemoGroup, DemoMethod, DemoModule, ParamDoc } from './types'
 
-const pointAdd = POINT_METHODS[0]!
 const pointGroup: EntityGroupSeed = {
   id: 'entity:point',
   access: 'map.entity.point',
@@ -42,7 +31,7 @@ const pointGroup: EntityGroupSeed = {
   summary: '点类型的方法全集：add 看全样式与全部入参，update / get / has / listByLayer / setSelfVisible / changeLayer / remove 逐一演示。',
   methods: POINT_METHODS,
 }
-const otherEntityGroups = ENTITY_ADD_GROUPS.filter((group) => group.id !== 'entity:point')
+const otherEntityGroups = ENTITY_GROUPS.filter((group) => group.id !== 'entity:point')
 
 const flat = (
   id: string,
@@ -103,7 +92,7 @@ const CATEGORY_SEEDS: CategorySeed[] = [
     id: 'content',
     title: '地图内容',
     kicker: 'MAP CONTENT / OBJECTS',
-    subtitle: '地图上承载了什么：实体、图层、图元、瓦片与数据源逐层拆开。',
+    subtitle: '地图上承载了什么：实体、图层、图元、3D Tiles 瓦片与数据源逐层拆开。',
     tone: 'cyan',
     modules: [
       {
@@ -111,12 +100,27 @@ const CATEGORY_SEEDS: CategorySeed[] = [
         access: 'map.entity',
         className: 'EntityRegistry',
         label: '实体',
-        summary: '17 个实体类型 → 各自的方法示例。',
+        summary: '17 个实体类型 × 8 个通用方法（add / update / get / has / listByLayer / setSelfVisible / changeLayer / remove），particleSystem 另含逐帧回调。',
         groups: [pointGroup, ...otherEntityGroups],
       },
       flat('layer', 'map.layer', 'LayerManager', '图层', '每个图层方法一个可运行示例，覆盖参数与返回状态。', LAYER_METHODS),
-      flat('primitive', 'map.primitive', 'PrimitiveManager', '图元', 'Primitive 创建、读取、更新与删除。', PRIMITIVE_METHODS),
-      flat('tileset', 'map.tileset', 'TilesetManager', '瓦片', '本地 3D Tiles 的加载、读取、更新与移除。', TILESET_METHODS),
+      {
+        id: 'primitive',
+        access: 'map.primitive',
+        className: 'PrimitiveManager',
+        label: '图元',
+        summary:
+          '17 个 Primitive 类型 × 8 个通用方法（add / update / get / has / listByLayer / setSelfVisible / changeLayer / remove）；add 用 map.batch 一次批量绘制多种颜色 / 位置 / 样式。',
+        groups: PRIMITIVE_GROUPS,
+      },
+      flat(
+        'tileset',
+        'map.tileset',
+        'TilesetManager',
+        '3D Tiles 瓦片',
+        '本地 3D Tiles 瓦片的加载、样式、CustomShader、裁剪平面、要素拾取与移除。',
+        TILESET_METHODS,
+      ),
       flat('dataSource', 'map.dataSource', 'DataSourceManager', '数据源', '内联 GeoJSON 的加载、要素查询与要素编辑。', DATASOURCE_METHODS),
     ],
   },
@@ -124,16 +128,19 @@ const CATEGORY_SEEDS: CategorySeed[] = [
     id: 'scene',
     title: '场景与渲染',
     kicker: 'SCENE / RENDER',
-    subtitle: '相机、时钟、影像、地形、后处理与场景事件，每个方法都能单独运行。',
+    subtitle: '相机、时钟、影像瓦片、地形、大气、雾、阴影、后处理与场景事件，每个方法都能单独运行。',
     tone: 'violet',
     modules: [
       flat('camera', 'map.camera', 'CameraManager', '相机', '读取、立即设置与飞行动画。', SCENE_MODULES.camera),
       flat('clock', 'map.clock', 'ClockManager', '时钟', '读取、配置、开始与暂停。', SCENE_MODULES.clock),
-      flat('imagery', 'map.imagery', 'ImageryManager', '影像', '新增、读取、更新、显隐与移除本地影像层。', SCENE_MODULES.imagery),
+      flat('imagery', 'map.imagery', 'ImageryManager', '影像瓦片', '新增、读取、更新、显隐、排序与移除本地影像瓦片。', SCENE_MODULES.imagery),
       flat('terrain', 'map.terrain', 'TerrainManager', '地形', '读取、设置与更新地形 provider。', SCENE_MODULES.terrain),
       flat('skybox', 'map.skybox', 'SkyboxManager', '天空盒', '读取、设置与更新天空盒。', SCENE_MODULES.skybox),
       flat('lighting', 'map.lighting', 'LightingManager', '光照', '读取与切换三个环境开关。', SCENE_MODULES.lighting),
-      flat('postProcess', 'map.postProcess', 'PostProcessManager', '后处理', 'GLSL stage 的添加、读取、更新与移除。', SCENE_MODULES.postProcess),
+      flat('atmosphere', 'map.atmosphere', 'AtmosphereManager', '大气', '天空、地表与内容三组大气参数的读取与更新。', SCENE_MODULES.atmosphere),
+      flat('fog', 'map.fog', 'FogManager', '雾', '原生距离雾的视觉浓度、高度与瓦片剔除参数。', SCENE_MODULES.fog),
+      flat('shadow', 'map.shadow', 'ShadowManager', '阴影', '场景级阴影贴图开关、暗度、分辨率与距离。', SCENE_MODULES.shadow),
+      flat('postProcess', 'map.postProcess', 'PostProcessManager', '后处理', 'GLSL stage 与 Cesium 原生 FXAA / Bloom / HBAO / HDR。', SCENE_MODULES.postProcess),
       flat('sceneEvent', 'map.sceneEvent', 'SceneEventManager', '场景事件', '场景事件订阅与退订。', SCENE_MODULES.sceneEvent),
     ],
   },
@@ -162,8 +169,6 @@ function realizeMethod(
   module: ModuleSeed,
   groupId: string | undefined,
   groupAccess: string | undefined,
-  groupLabel: string | undefined,
-  groupIndex: string | undefined,
 ): DemoMethod {
   if (seenIds.has(seed.id)) throw new Error(`方法示例 id 重复：${seed.id}`)
   seenIds.add(seed.id)
@@ -180,27 +185,22 @@ function realizeMethod(
     moduleLabel: module.label,
     ...(groupId ? { groupId } : {}),
     ...(groupAccess ? { groupAccess } : {}),
-    ...(groupLabel ? { groupLabel } : {}),
-    ...(groupIndex ? { groupIndex } : {}),
   } as DemoMethod
 }
 
 export const DEMO_CATEGORIES: DemoCategory[] = CATEGORY_SEEDS.map((category, categoryIndex) => {
-  const modules: DemoModule[] = category.modules.map((module, moduleIndex) => {
+  const modules: DemoModule[] = category.modules.map((module) => {
     const moduleId = `${category.id}:${module.id}`
-    const moduleIndexLabel = pad(moduleIndex + 1)
     const methods: DemoMethod[] = (module.methods ?? []).map((seed) =>
-      realizeMethod(seed, category, moduleId, module, undefined, undefined, undefined, undefined),
+      realizeMethod(seed, category, moduleId, module, undefined, undefined),
     )
-    const groups: DemoGroup[] = (module.groups ?? []).map((group, groupIndex) => {
+    const groups: DemoGroup[] = (module.groups ?? []).map((group) => {
       const groupId = `${moduleId}:${group.id}`
-      const groupIndexLabel = pad(groupIndex + 1)
       return {
         ...group,
         id: groupId,
-        index: groupIndexLabel,
         methods: group.methods.map((seed) =>
-          realizeMethod(seed, category, moduleId, module, groupId, group.access, group.label, groupIndexLabel),
+          realizeMethod(seed, category, moduleId, module, groupId, group.access),
         ),
       }
     })
@@ -210,7 +210,6 @@ export const DEMO_CATEGORIES: DemoCategory[] = CATEGORY_SEEDS.map((category, cat
       className: module.className,
       label: module.label,
       summary: module.summary,
-      index: moduleIndexLabel,
       // 扁平模块把叶子放在 groups 之外，命名空间模块把叶子放在 groups 内。
       methods: module.groups ? [] : methods,
       groups: module.groups ? groups : [],
@@ -221,7 +220,6 @@ export const DEMO_CATEGORIES: DemoCategory[] = CATEGORY_SEEDS.map((category, cat
     ...category,
     index: pad(categoryIndex + 1),
     modules,
-    methodCount: modules.reduce((total, module) => total + module.methodCount, 0),
   }
 })
 
@@ -242,17 +240,6 @@ export const DEFAULT_METHOD_ID = INIT_METHOD_ID
 
 export function getMethod(id: string): DemoMethod | undefined {
   return DEMO_METHODS.find((method) => method.id === id)
-}
-
-/** 兼容旧测试 / 外部调用：示例即方法路径。 */
-export const DEFAULT_EXAMPLE_ID = DEFAULT_METHOD_ID
-export const getExample = getMethod
-export const DEMO_EXAMPLES = DEMO_METHODS
-export const DEMO_EXAMPLE_COUNT = DEMO_METHOD_COUNT
-
-/** 把「命名空间叶子」显示成与用户写法一致的完整路径。 */
-export function methodMenuName(method: Pick<DemoMethod, 'id'>): string {
-  return method.id
 }
 
 export function moduleMenuName(module: Pick<ModuleSeed, 'access' | 'label'>): string {

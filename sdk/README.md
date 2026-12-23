@@ -16,13 +16,18 @@
 | `map.layer` | 图层增删、主图层、显隐、重命名、`meta`、排序（仅列表顺序）、清空、级联删除、跨图层移动、聚合（EntityCluster） |
 | `map.entity` | `point` / `polyline` / `polygon` / `billboard` / `label` / `model` / `box` / `cylinder` / `ellipse` / `ellipsoid` / `corridor` / `rectangle` / `wall` / `polylineVolume` / `plane` / `path` / `particleSystem`（`particle` 为别名） |
 | `map.primitive` | `point` / `polyline` / `billboard` / `label` / `model` / `polygon` / `box` / `cylinder` / `ellipse` / `ellipsoid` / `corridor` / `rectangle` / `wall` / `polylineVolume` / `plane` / `path` / `particleSystem`（`particle` 为别名），已与 entity 的原生 Cesium 图形类型对齐 |
-| `map.tileset` | 3D Tiles / 倾斜摄影，绑定图层，支持 `add/update/remove/get/list/setSelfVisible/changeLayer` 与 `ready` / `error` 事件 |
+| `map.tileset` | **3D Tiles 瓦片**（3D Tiles / 倾斜摄影），绑定图层，支持 `add/update/remove/get/list/setSelfVisible/changeLayer`、`ready` / `error` 事件，以及样式、CustomShader、裁剪平面与内容要素拾取 |
 | `map.dataSource` | `geojson` / `czml` / `kml` 数据源，绑定图层，支持源配置 `add/update/remove`；生成要素可 `getFeature/listFeatures` 查询、参与 `pick`，并支持单要素显隐/重命名/移除及同步 |
-| `map.mouseEvent` | `leftClick` / `rightClick` / `move` 订阅、`pick`（返回注册表对象与 DataSource 生成要素） |
+| `map.mouseEvent` | `leftClick` / `rightClick` / `move` 订阅、`pick`（统一返回注册表对象、DataSource 生成要素与 3D Tiles 内容要素） |
 | `map.raw` | 一级 Drawer（`point` / `line` / `polyline` / `polygon` / `model` / `label` / `billboard` + 几何体 `box` / `cylinder` / `ellipse` / `ellipsoid` / `corridor` / `rectangle` / `wall` / `polylineVolume` / `plane`），不绑定图层、不进事件/同步 |
-| 地图级 | `imagery` / `terrain` / `skybox` / `lighting` / `postProcess` / `camera` / `clock` / `sceneEvent` |
+| 地图级 | `imagery`（**影像瓦片**）/ `terrain` / `skybox` / `lighting` / `atmosphere` / `fog` / `shadow` / `postProcess` / `camera` / `clock` / `sceneEvent`；影像瓦片 11 种 provider + 12 个 ImageryLayer 显示字段 + 排序；地形 5 种 provider + 场景垂直夸张/depthTest + 高程采样；大气、雾、阴影与 Cesium 原生内置后处理 |
 | 同步 | `onChange` 导出可序列化变更、`applyChange(s)` 导入变更、`exportState` / `importState` 全量基线；`batch` 聚合；默认不回环 |
 | 事件 | `map.on` / `map.onAny` / 模块 `.on`、`off`、`batch`，事件 payload 一律可序列化 |
+
+### 中文命名
+
+- `map.imagery`：**影像瓦片**（二维 `ImageryLayer` / `ImageryProvider`，例如 `/tiles/{z}/{x}/{y}.png`、WMS、WMTS、XYZ、TMS）。
+- `map.tileset`：**3D Tiles 瓦片**（完整的 3D Tiles 数据集，入口通常是 `tileset.json`）。不要简称为“瓦片”，以免和影像瓦片或业务图层混淆。
 
 ### 明确未包含（v0.1.0）
 
@@ -192,7 +197,7 @@ map.mouseEvent.leftClick((event) => {
 - 自动生成 id 形如 `${clientId}-entity-1` / `${clientId}-layer-1`，协作两端应传入不同 `clientId`
 - 所有 `get` / `toDescriptor` / `getMeta` 返回克隆值，修改返回值不会影响内部状态；变更必须走 API
 - `map.entity.get(id)` 是跨类型查询入口（可查 entity/primitive/tileset/dataSource）
-- `map.primitive.get/update/remove` 只接受 primitive 类型 id
+- `map.primitive.get/update/remove/changeLayer/setSelfVisible/has` 只接受 primitive 类型 id；`map.primitive.has(id)` 仅判断 `primitive:*` 对象，`map.primitive.listByLayer(layerId)` 只返回 primitive 对象
 
 ### update 语义
 
@@ -221,7 +226,7 @@ map.mouseEvent.leftClick((event) => {
 |---|---|
 | `layer` / `entity` / `primitive` / `tileset` / `dataSource` | 内容管理入口 |
 | `mouseEvent` / `raw` / `utils` | 交互、一级 Drawer、坐标工具 |
-| `imagery` / `terrain` / `skybox` / `lighting` / `postProcess` / `camera` / `clock` / `sceneEvent` | 地图级管理 |
+| `imagery` / `terrain` / `skybox` / `lighting` / `atmosphere` / `fog` / `shadow` / `postProcess` / `camera` / `clock` / `sceneEvent` | 地图级管理 |
 | `getViewer()` | 逃生通道，返回原生 `Cesium.Viewer`；直接操作不纳入框架管理 |
 | `ready()` / `isDestroyed()` / `destroy()` | 生命周期 |
 | `getConfig()` / `setConfig(patch)` | 实例配置读取/更新 |
@@ -299,7 +304,7 @@ map.primitive.update(id, 'primitive:box', { style: { dimensions: { length: 1, wi
 - 内容模块：`layer`、`entity`、`primitive`、`tileset`、`dataSource`
 - 内容动作：`add`、`remove`、`update`、`layerChange`、`selfVisibleChange`、`batchAdd`、`batchRemove`
 - 图层动作：`add`、`remove`、`rename`、`visibilityChange`、`mainChange`、`clear`、`moveUp`、`moveDown`、`metaChange`、`clusteringChange`、`batchAdd`、`batchRemove`
-- 地图级：`imagery:add/remove/update/ready/error`、`terrain:change`、`skybox:change`、`lighting:change`、`postProcess:add/remove/update`、`camera:change`、`clock:change`、`tileset:add/remove/update/ready/error`、`primitive:ready/error`（仅 model 加载）、`dataSource:add/remove/update/ready/error/featureUpdate/featureRemove`、`map:importState`
+- 地图级：`imagery:add/remove/update/moveUp/moveDown/ready/error`、`terrain:change`、`skybox:change`、`lighting:change`、`atmosphere:change`、`fog:change`、`shadow:change`、`postProcess:add/remove/update/change`、`camera:change`、`clock:change`、`tileset:add/remove/update/ready/error`、`primitive:ready/error`（仅 model 加载）、`dataSource:add/remove/update/ready/error/featureUpdate/featureRemove`、`map:importState`
 - `onAny` 不接收 `sceneEvent`、`mouseEvent`；`raw` 不触发管理事件
 - `sceneEvent`、`mouseEvent` 使用各自 Manager 的 `on/off`，不进入 `onAny` 和同步
 
@@ -345,24 +350,167 @@ map.dataSource.removeFeature('my-geojson-source', featureId)
 
 ### 地图级管理器（摘要）
 
-- `map.imagery.add({ type: 'url' | 'osm' | 'wms' | 'wmts' | 'arcgis' | 'ion', ... })`、`remove`、`update`、`setVisible`、`list`、`get`
+- `map.imagery.add({ type: 'url' | 'osm' | 'wms' | 'wmts' | 'arcgis' | 'ion' | 'bing' | 'mapbox' | 'mapboxStyle' | 'tms' | 'singleTile', ... })`、`remove`、`update`、`setVisible`、`list`、`get`、`moveUp`、`moveDown`
   - `wms`：需要 `url`、`layers`，可选 `parameters`
   - `wmts`：需要 `url`、`layer`，可选 `style`、`format`、`tileMatrixSetID`、`tileMatrixLabels`、`dimensions`
   - `arcgis`：需要 `url`，可选 `token`、`layers`、`usePreCachedTilesIfAvailable`、`enablePickFeatures`
   - `ion`：需要正整数 `assetId`，可选 `accessToken`
-  - `arcgis` / `ion` 为异步 provider，加载完成/失败通过 `imagery:ready` / `imagery:error` 事件通知
-- `await map.terrain.set({ type: 'url' | 'ellipsoid' | 'ion' | 'arcgis', ... })`、`get`、`update`
+  - `bing`：需要 `key`，可选 `url`（默认 `https://dev.virtualearth.net`）、`mapStyle`、`culture`、`mapLayer`
+  - `mapbox`：需要 `mapId`、`accessToken`，可选 `url`、`format`、`minimumLevel`、`maximumLevel`、`rectangle`、`credit`
+  - `mapboxStyle`：需要 `styleId`、`accessToken`，可选 `username`、`url`、`tilesize`、`scaleFactor`、`minimumLevel`、`maximumLevel`、`rectangle`、`credit`
+  - `tms`：需要 `url`，可选 `fileExtension`、`flipXY`、`minimumLevel`、`maximumLevel`、`rectangle`、`tileWidth`、`tileHeight`、`credit`
+  - `singleTile`：需要 `url`，可选 `rectangle`、`credit`
+  - `arcgis` / `ion` / `bing` / `tms` / `singleTile` 通过异步 provider 创建，加载完成/失败通过 `imagery:ready` / `imagery:error` 事件通知
+  - 显示参数与 Provider 字段平铺在 `ImageryAddOptions`：`alpha`、`dayAlpha`、`nightAlpha`、`brightness`、`contrast`、`saturation`、`gamma`、`hue`（度，0–360）、`splitDirection`（`left` / `right` / `none`）、`cutoutRectangle`、`colorToAlpha`、`colorToAlphaThreshold`；取值与默认值见 `sdk/src/types/public.ts` 的 `ImageryDisplayOptions`
+  - `update` 浅合并：只改 `visible` / 显示参数时原地修改 `ImageryLayer`，不重建 Provider；改 `type` / `url` / `template` 等 Provider 字段时重建并保留已设置的显示参数；传 `undefined` 回落到 Cesium 默认值
+  - `moveUp` / `moveDown` 对应 Cesium `ImageryLayerCollection.raise` / `lower`；`list()` 按底层 `imageryLayers` 从下到上的真实渲染顺序返回受管层（`viewerOptions.baseLayer` 与 `getViewer()` 直接加入的层不在列表）
+- `await map.terrain.set({ type: 'url' | 'ellipsoid' | 'ion' | 'arcgis' | '3dtiles', ... })`、`get`、`update`
   - `ion`：需要正整数 `assetId`，可选 `accessToken`（会设置全局 `Cesium.Ion.defaultAccessToken`）
   - `arcgis`：需要 `url`，可选 `token`
+  - `3dtiles`：`url` 或正整数 `assetId` 二选一（使用 `Cesium3DTilesTerrainProvider`），可选 `accessToken`、`requestVertexNormals`、`requestWaterMask`
+  - `url` / `ion` 可选 `requestMetadata`；所有 provider 可选 `requestVertexNormals` / `requestWaterMask`
+  - 场景地形字段平铺在 `TerrainSetOptions`：`terrainExaggeration`（默认 1，映射 Cesium 1.148 的 `Scene.verticalExaggeration`）、`terrainExaggerationRelativeHeight`（默认 0，映射 `Scene.verticalExaggerationRelativeHeight`）、`depthTestAgainstTerrain`（默认 false）。`set` 为整体替换（未传字段回落默认值）；`update` 只改这三个字段时不重建 Provider。这里的“地形夸张”实际是 **Scene 级垂直夸张**，会作用于走 Cesium 垂直夸张管线的 Globe、Model、3D Tiles 等对象，不是只缩放地形瓦片
+  - `await map.terrain.sampleHeight(position, options?)` / `await map.terrain.sampleHeights(positions, options?)`：返回 `Promise<number | null>` / `Promise<Array<number | null>>`；`options.level` 不传走 `sampleTerrainMostDetailed`，传非负整数走 `sampleTerrain(level)`；`ellipsoid` Provider 直接返回 0；无可用地形数据的点为 `null`；当前 Provider 缺少 availability 且未传 level 时抛出明确错误
+```ts
+// 影像：11 种 provider；显示参数可直接随 add 传入，update 原地修改
+const layerId = map.imagery.add({
+  type: 'mapboxStyle',
+  styleId: '...',
+  accessToken: '...',
+  alpha: 0.85,
+  brightness: 1.1,
+  splitDirection: 'right',
+})
+map.imagery.update(layerId, { alpha: 0.5 }) // 不重建 Provider
+map.imagery.moveUp(layerId)
+
+// 地形：3dtiles 或既有四类 provider；场景字段 / 高程采样
+await map.terrain.set({ type: '3dtiles', url: '/terrain/tileset.json', terrainExaggeration: 1.5 })
+await map.terrain.update({ depthTestAgainstTerrain: true }) // 不重建 Provider
+const height = await map.terrain.sampleHeight([116.39, 39.9])
+const heights = await map.terrain.sampleHeights([[116.39, 39.9], { lng: 116.4, lat: 39.91 }])
+```
+
 - `map.skybox.set/update({ show?, sources? })`、`get`
 - `map.lighting.set/update({ enableLighting?, showGroundAtmosphere?, globeShow? })`、`get`
-- `map.postProcess.add({ fragmentShader, uniforms?, textureScale?, sampleMode? })`、`remove`、`update`、`list`
+- `map.atmosphere.set/update({ sky?, ground?, content? })`、`get`
+- `map.fog.set/update({ enabled?, renderable?, density?, heightScalar?, heightFalloff?, maxHeight?, visualDensityScalar?, screenSpaceErrorFactor?, minimumBrightness? })`、`get`
+- `map.shadow.set/update({ enabled?, darkness?, size?, softShadows?, normalOffset?, fadingEnabled?, maximumDistance? })`、`get`
+- `map.postProcess.add({ fragmentShader, uniforms?, textureScale?, sampleMode? })`、`remove`、`update`、`list`；`setBuiltin` / `getBuiltin` 管理 Cesium 原生 FXAA / HBAO / Bloom / HDR
 - `map.camera.get()` / `setView(view)` / `flyTo(view)`（坐标为经纬高 + 角度）
 - `map.clock.get()` / `set(info)` / `start()` / `pause()`（ISO 时间字符串）
 - `map.sceneEvent.on(type, cb)`：支持 `postRender`、`preRender`、`preUpdate`、`postUpdate`、`renderError`、`cameraChanged`、`cameraMoveStart`、`cameraMoveEnd`、`morphStart`、`morphComplete`、`tileLoadProgress`
-- `map.tileset.add/update/remove/get/list/setSelfVisible/changeLayer`；`update` 修改 `url` / `tilesetOptions` 时后台重新加载
+- `map.tileset.add/update/remove/get/list/setSelfVisible/changeLayer`；`update` 修改 `url` / `tilesetOptions` 时后台重新加载，修改 `tileStyle` / `customShader` / `clippingPlanes` 时原地更新，不重新加载
 - `map.dataSource.add/update/remove/get/list/setSelfVisible/changeLayer`、`getFeature/listFeatures`；`update` 修改 `url` / `data` / `options` 时后台重新加载
 - `map.dataSource.setFeatureVisible/updateFeature/removeFeature`：单要素操作，触发 `dataSource:featureUpdate` / `dataSource:featureRemove`，可随增量与快照同步；移除要素采用隐藏墓碑，数据源重载后复位
+
+### 大气、雾、阴影与原生内置后处理
+
+这四个入口都只映射 Cesium 场景级状态，**不进入 `onChange` / `exportState`**；`set` / `update` 只改传入字段，未传字段保持当前值。`get` 读取 Cesium 当前有效值并返回纯 JSON 深拷贝，所以通过 `getViewer()` 直接改过的值也能在下一次 `get()` 读回；只有通过 SDK 方法的修改才会触发对应 `change` 事件。
+
+```ts
+// 大气：三组分别映射 scene.skyAtmosphere、globe.atmosphere*、scene.atmosphere
+map.atmosphere.set({
+  sky: { perFragment: true, lightIntensity: 42, hueShift: 0.08 }, // hueShift 为 Cesium 的 0–1 色轮比例，不是角度
+  ground: { lightIntensity: 13, saturationShift: 0.02 },
+  content: { lightIntensity: 16, dynamicLighting: 'sun' }, // 'none' | 'scene' | 'sun'
+})
+const atmosphere = map.atmosphere.get()
+atmosphere.sky.lightIntensity // 读取天空大气强度；三组键互不混写
+// ground 是否显示仍由 map.lighting.showGroundAtmosphere 管理，不在这里重复暴露
+
+// 雾：Cesium 原生大气距离雾；雾色由大气/光照推导，没有单独 fogColor
+map.fog.set({ enabled: true, density: 0.001, heightFalloff: 0.55, maxHeight: 60000 })
+map.fog.get().density
+// density / screenSpaceErrorFactor 同时影响瓦片剔除；visualDensityScalar 只影响画面浓度
+
+// 阴影：仅场景级 scene.shadowMap，不自动改写任何内容对象的阴影模式
+map.shadow.set({ enabled: true, darkness: 0.4, size: 2048, softShadows: true, maximumDistance: 8000 })
+map.shadow.get().enabled
+
+// 原生内置后处理：与 add/remove/list 的自定义 GLSL stage 分开管理
+map.postProcess.setBuiltin({
+  hdr: true,
+  tonemapper: 'filmic', // 'pbrNeutral' | 'aces' | 'filmic' | 'reinhard' | 'modifiedReinhard'
+  exposure: 1.1,
+  fxaa: true,
+  bloom: { enabled: true, contrast: 128, brightness: -0.25, delta: 1, sigma: 2, stepSize: 5 },
+  ambientOcclusion: { enabled: true, intensity: 2.2, directionCount: 4, stepCount: 12 },
+})
+const builtin = map.postProcess.getBuiltin() // { hdr, tonemapper, exposure, fxaa, bloom, ambientOcclusion }
+```
+
+- 大气第一版收天空、地表、内容三组常用项：`show` / `perFragment` / `lightIntensity` / `hueShift` / `saturationShift` / `brightnessShift`，内容组另有 `dynamicLighting`。三套 Rayleigh/Mie 系数等高级散射参数仍通过 `getViewer()` 调整。Viewer 以 `skyAtmosphere:false` 创建时没有 `scene.skyAtmosphere`：`get()` 把天空组呈现为关闭并回显 Cesium 默认值；首次设置 sky 才按需创建，未显式传 `show:true` 时保持关闭。
+- `postProcess.setBuiltin` 映射 `scene.postProcessStages` 的固定单例 `fxaa` / `bloom` / `ambientOcclusion`，以及 `tonemapper` / `exposure` 与 `scene.highDynamicRange`。当前上下文不支持 `highDynamicRangeSupported` 时开启 `hdr:true` 会在写入前抛错；`hdr` 未开启时色调映射和曝光不产生实际视觉变化。
+- 内置后处理的执行顺序由 Cesium 固定：**HBAO → Bloom → HDR 色调映射 → 自定义 stage（按添加顺序）→ FXAA**。SDK 不提供跨槽位的 `order` / `priority`；`getBuiltin()` 的值不出现在 `list()` 中，`postProcess:change` 只对应内置配置。
+- 阴影管理器不会自动让 Entity 几何体或普通 Primitive 参与投影。Cesium 默认下 3D Tiles、Model 默认投射并接收阴影，Globe 默认只接收，Entity 几何体与普通 Primitive 默认不投影；需要逐对象控制时继续使用 `getViewer()`，或在后续增加对象级 `shadows` 样式字段。
+- 地形夸张继续用现有 `map.terrain`（见上），不另建 `map.exaggeration` 或 `map.effects` 入口。大气、雾、阴影分别触发 `atmosphere:change`、`fog:change`、`shadow:change`，内置后处理触发 `postProcess:change`；它们会进入 `onAny`，但不会进入 `onChange` / `applyChange` / 快照。
+
+### 3D Tiles 瓦片：样式、CustomShader、裁剪平面、要素拾取
+
+`tileStyle`、`customShader`、`clippingPlanes` 都是纯 JSON，直接随 `add` / `update` 传入，也可以使用专用方法整体替换；传 `null` 清除。它们写入对象的描述模型 `style`，会随 `onChange` / `exportState` / `importState` 同步。视觉配置只发 `tileset:update`，不触发 `tileset:ready`、不重新加载源数据；`url` / `tilesetOptions` 变化触发重载后会自动重新套用当前视觉配置。
+
+```ts
+// 样式：Cesium3DTileStyle 声明式 JSON；与 customShader 互斥
+const tilesetId = map.tileset.add({
+  id: 'buildings',
+  url: '/tiles/tileset.json',
+  tileStyle: {
+    color: {
+      conditions: [
+        ['${Height} > 40', 'color("orange")'],
+        ['true', 'color("deepskyblue")'],
+      ],
+    },
+    show: '${Height} > 0',
+  },
+})
+map.tileset.setStyle(tilesetId, { color: 'color("orange")' })
+const style = map.tileset.getStyle(tilesetId) // 纯 JSON；未设置时为 null
+
+// 切换样式与 CustomShader：一次 update 内先清空再设置，避免二者同时存在
+map.tileset.update(tilesetId, {
+  tileStyle: null,
+  customShader: {
+    lightingModel: 'unlit',
+    uniforms: { u_color: { type: 'vec4', value: [0.1, 0.6, 0.9, 1] } },
+    fragmentShaderText: `
+      void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
+        material.diffuse = u_color.rgb;
+      }
+    `,
+  },
+})
+const shader = map.tileset.getCustomShader(tilesetId) // { uniforms, fragmentShaderText, ... }
+map.tileset.setCustomShader(tilesetId, null)
+
+// 裁剪平面：normal/distance 在 3D Tiles 裁剪坐标系中；normal 会自动归一化并同步修正 distance
+map.tileset.setClippingPlanes(tilesetId, {
+  planes: [{ normal: { x: 0, y: 0, z: -1 }, distance: 40 }],
+  unionClippingRegions: true,
+  edgeColor: '#00e5ff',
+  edgeWidth: 2,
+})
+const clipping = map.tileset.getClippingPlanes(tilesetId)
+map.tileset.setClippingPlanes(tilesetId, null)
+
+// 专用拾取：只返回 3D Tiles 内容要素（属性已转成纯 JSON，不返回 Cesium 对象）
+const hits = map.tileset.pick({ x: 400, y: 300 }, { limit: 10, tilesetId })
+// hits[0] = { type: 'tileset:feature', id, tilesetId, layerId, featureId, properties, screen, mouse, world }
+
+// 统一拾取：结果类型按 type 区分，3D Tiles 分支为 'tileset:feature'
+for (const hit of map.mouseEvent.pick({ x: 400, y: 300 })) {
+  if (hit.type === 'tileset:feature') console.log(hit.featureId, hit.properties)
+}
+```
+
+约束：
+
+- `customShader.mode` 为 `modifyMaterial` / `replaceMaterial`，`lightingModel` 为 `unlit` / `pbr`，`translucencyMode` 为 `inherit` / `opaque` / `translucent`；uniform 使用 `{ type, value }`，不接收 Cesium 对象、函数或纹理 uniform。
+- 至少提供一段 GLSL，并包含 `vertexMain` / `fragmentMain`；`tileStyle` 使用 Cesium 1.148 支持的字段集合。
+- Cesium 明确说明 `Cesium3DTileStyle` 与 `CustomShader` 同时设置可能导致未定义行为，因此 SDK 在 `add` / `update` / `importState` 中统一拒绝；请先清除其中一个。
+- 裁剪平面是 3D Tiles 根节点裁剪坐标系，不是经纬度；`modelMatrix` 为 4×4 列主序数组。CustomShader 仅对使用 `Model` 的内容生效。
+- 首版统一整份替换视觉配置，不提供逐帧 uniform 或单平面更新；需要纹理 uniform 等非 JSON 能力时使用 `getViewer()` 原生通道。
 
 ---
 

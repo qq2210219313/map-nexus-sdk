@@ -117,7 +117,6 @@ interface DemoState {
   viewMode: ViewMode
   exampleInput: string
   methodIds: string[]
-  exampleIds: string[]
   initDraft: InitValues
   initApplied: InitValues
   initPresetId: InitPresetDef['id'] | null
@@ -130,7 +129,6 @@ interface DemoHandle {
   map: CesiumMap
   getState: () => DemoState
   selectMethod: (id: string) => Promise<void>
-  selectExample: (id: string) => Promise<void>
   setCode: (code: string) => void
   execute: () => Promise<void>
   setViewMode: (mode: ViewMode) => void
@@ -1863,7 +1861,6 @@ async function boot(): Promise<void> {
           viewMode,
           exampleInput: activeExampleInputJson,
           methodIds: DEMO_METHODS.map((item) => item.id),
-          exampleIds: DEMO_METHODS.map((item) => item.id),
           initDraft: { ...initDraft },
           initApplied: { ...initApplied },
           initPresetId: activeInitPresetId,
@@ -1873,7 +1870,6 @@ async function boot(): Promise<void> {
         }
       },
       selectMethod: (id: string) => selectMethod(id),
-      selectExample: (id: string) => selectMethod(id),
       setCode: (code: string) => {
         editor?.setValue(code)
         codeCache.set(activeMethodId, code)

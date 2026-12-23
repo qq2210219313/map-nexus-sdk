@@ -1,11 +1,10 @@
 import * as Cesium from 'cesium'
-import { normalizeMeta, toJsonValue } from '../common/json'
+import { toJsonValue } from '../common/json'
 import type { IdGenerator } from '../common/id'
 import type { EventBus } from '../map/EventBus'
 import type { Config } from '../map/Config'
 import type { LayerManager } from '../layer/LayerManager'
 import type {
-  BaseCreateOptions,
   BillboardCreateOptions,
   BoxCreateOptions,
   CorridorCreateOptions,
@@ -117,6 +116,24 @@ export class EntityRegistry {
       if (definition.module === module) result.push(cloneDescriptor(record.descriptor))
     }
     return result
+  }
+
+  /** @internal 返回已加载的原生 Cesium3DTileset；尚未就绪时返回 null */
+  getTilesetRuntime(id: string): Cesium.Cesium3DTileset | null {
+    this.ctx.assertAlive()
+    const record = this.records.get(id)
+    if (!record || record.runtime.kind !== 'other') return null
+    return record.runtime.getTileset?.() ?? null
+  }
+
+  /** @internal 根据拾取到的原生 tileset 反查受管对象 id */
+  findTilesetIdByRuntime(tileset: Cesium.Cesium3DTileset): string | null {
+    this.ctx.assertAlive()
+    for (const [id, record] of this.records) {
+      if (record.runtime.kind !== 'other') continue
+      if (record.runtime.getTileset?.() === tileset) return id
+    }
+    return null
   }
 
   /** @internal 类型是否参与 onChange 同步导出 */
@@ -306,7 +323,7 @@ export class EntityRegistry {
     const next = cloneDescriptor(record.descriptor)
 
     if ('style' in patch) {
-      next.style = normalizeEntityStyle(definition, patch.style)
+      next.style = this.normalizeStyleFor(definition, patch.style)
     }
     if ('position' in patch) {
       if (definition.positionKind !== 'position') {
@@ -547,7 +564,7 @@ export class EntityRegistry {
       selfVisible = options.selfVisible
     }
 
-    const style = normalizeEntityStyle(definition, options.style)
+    const style = this.normalizeStyleFor(definition, options.style)
 
     let position: EntityDescriptor['position']
     let positions: EntityDescriptor['positions']
@@ -632,7 +649,7 @@ export class EntityRegistry {
       selfVisible = source.selfVisible
     }
 
-    const style = normalizeEntityStyle(definition, source.style)
+    const style = this.normalizeStyleFor(definition, source.style)
     validatePositionOptions(definition, source)
 
     let position: EntityDescriptor['position']
@@ -671,6 +688,15 @@ export class EntityRegistry {
       bus: this.ctx.bus,
       getParticleUpdateCallback: (id) => this.pendingParticleCallback ?? this.particleCallbacks.get(id),
     }
+  }
+
+  /** @internal 先做通用 JSON/字段校验，再执行类型自己的语义归一化 */
+  private normalizeStyleFor(
+    definition: ObjectTypeDefinition,
+    input: unknown,
+  ): Record<string, JsonValue> {
+    const style = normalizeEntityStyle(definition, input)
+    return definition.normalizeStyle ? definition.normalizeStyle(style) : style
   }
 
   private trackRuntime(layerId: string, id: string, runtime: RuntimeHandle): void {
@@ -761,5 +787,3 @@ function resolveLayerInput(layer: LayerManager, layerId: unknown, objectId: stri
   }
   return layer.resolveForBind(layerId as string | null | undefined, objectId)
 }
-
-export type { BaseCreateOptions, EntityDescriptor }

@@ -552,6 +552,9 @@ export type EventModule =
   | 'terrain'
   | 'skybox'
   | 'lighting'
+  | 'atmosphere'
+  | 'fog'
+  | 'shadow'
   | 'postProcess'
   | 'sceneEvent'
   | 'mouseEvent'
@@ -674,7 +677,9 @@ export interface MouseEventPayload {
   nativeEvent?: MouseEvent | PointerEvent
 }
 
-export interface PickResult extends EntityInfo {
+export interface ObjectPickResult extends EntityInfo {
+  /** 业务对象类型或 DataSource 生成要素；排除 3D Tiles 要素以便联合类型收窄 */
+  type: EntityType | 'dataSource:feature'
   screen: { x: number; y: number }
   mouse: { x: number; y: number }
   world: Cartesian3Like
@@ -683,6 +688,24 @@ export interface PickResult extends EntityInfo {
   name?: string
   featureIndex?: number
 }
+
+/** 3D Tiles 内容要素的拾取结果（只读快照，不进入 EntityRegistry） */
+export interface TilesetFeaturePickResult {
+  type: 'tileset:feature'
+  /** 合成 id：`${tilesetId}:${featureId}`，仅用于本次拾取结果，不是注册表 id */
+  id: string
+  tilesetId: string
+  layerId: string
+  /** Cesium3DTileFeature.featureId；3D Tiles 1.0 即 batchId */
+  featureId: number
+  properties: Record<string, JsonValue>
+  screen: { x: number; y: number }
+  mouse: { x: number; y: number }
+  world: Cartesian3Like
+}
+
+/** 统一拾取结果：业务对象 / 数据源要素 / 3D Tiles 内容要素 */
+export type PickResult = ObjectPickResult | TilesetFeaturePickResult
 
 /** DataSource 加载生成的要素（只读视图，由 Cesium 数据源生成，不进入 EntityRegistry） */
 export interface DataSourceFeatureInfo extends EntityInfo {
@@ -697,8 +720,64 @@ export interface DataSourceFeatureInfo extends EntityInfo {
 /* 地图级对象                                                          */
 /* ------------------------------------------------------------------ */
 
-export interface ImageryAddOptions {
-  type: 'url' | 'osm' | 'wms' | 'wmts' | 'arcgis' | 'ion'
+export type ImageryType =
+  | 'url'
+  | 'osm'
+  | 'wms'
+  | 'wmts'
+  | 'arcgis'
+  | 'ion'
+  | 'bing'
+  | 'mapbox'
+  | 'mapboxStyle'
+  | 'tms'
+  | 'singleTile'
+
+export type BingMapStyleInput =
+  | 'aerial'
+  | 'aerialWithLabels'
+  | 'aerialWithLabelsOnDemand'
+  | 'road'
+  | 'roadOnDemand'
+  | 'canvasDark'
+  | 'canvasLight'
+  | 'canvasGray'
+  | 'ordnanceSurvey'
+  | 'collinsBart'
+
+/**
+ * ImageryLayer 显示参数（与原 ImageryAddOptions 字段平铺，不新增嵌套 style）。
+ * 所有数量字段都直接映射到同名 Cesium ImageryLayer 属性；hue 使用 SDK 的度制约定。
+ */
+export interface ImageryDisplayOptions {
+  /** 图层透明度，0–1，默认 1 */
+  alpha?: number
+  /** 白天透明度，0–1，默认 1；仅 enableLighting=true 时生效 */
+  dayAlpha?: number
+  /** 夜间透明度，0–1，默认 1；仅 enableLighting=true 时生效 */
+  nightAlpha?: number
+  /** 亮度，≥0，默认 1（1 为原图） */
+  brightness?: number
+  /** 对比度，≥0，默认 1（1 为原图） */
+  contrast?: number
+  /** 饱和度，≥0，默认 1（1 为原图） */
+  saturation?: number
+  /** 伽马校正，>0，默认 1（1 为原图） */
+  gamma?: number
+  /** 色相，单位为度，0–360，默认 0（内部转为弧度） */
+  hue?: number
+  /** 分屏方向，默认 none */
+  splitDirection?: 'left' | 'right' | 'none'
+  /** 挖空影像的矩形范围（度） */
+  cutoutRectangle?: { west: number; south: number; east: number; north: number }
+  /** 要设为透明的 CSS 颜色字符串 */
+  colorToAlpha?: string
+  /** colorToAlpha 的阈值，0–1，默认 0.004 */
+  colorToAlphaThreshold?: number
+}
+
+export interface ImageryAddOptions extends ImageryDisplayOptions {
+  type: ImageryType
   url?: string
   /** 瓦片 URL 模板，仅 type='url' 时生效 */
   template?: string
@@ -708,9 +787,31 @@ export interface ImageryAddOptions {
   layer?: string
   /** Cesium Ion 影像资产 id，type='ion' 时必填 */
   assetId?: number
+  /** Bing Maps key，type='bing' 时必填 */
+  key?: string
+  /** Bing Maps 影像样式，type='bing' 时可选；使用 SDK 的小驼峰字符串枚举 */
+  mapStyle?: BingMapStyleInput
+  /** Bing Maps 文化/语言参数，type='bing' 时可选 */
+  culture?: string
+  /** Bing Maps 图层参数，type='bing' 时可选 */
+  mapLayer?: string
+  /** Mapbox 地图 id，type='mapbox' 时必填 */
+  mapId?: string
+  /** Mapbox Style 样式 id，type='mapboxStyle' 时必填 */
+  styleId?: string
+  /** Mapbox Style 用户名，type='mapboxStyle' 时可选 */
+  username?: string
+  /** Mapbox Style 瓦片尺寸，type='mapboxStyle' 时可选 */
+  tilesize?: number
+  /** Mapbox Style 是否使用 scale factor，type='mapboxStyle' 时可选 */
+  scaleFactor?: boolean
+  /** TMS 瓦片文件扩展名，type='tms' 时可选 */
+  fileExtension?: string
+  /** TMS 是否翻转 XY，type='tms' 时可选 */
+  flipXY?: boolean
   /** ArcGIS token（type='arcgis' 可选） */
   token?: string
-  /** Ion accessToken（type='ion' 可选） */
+  /** Ion / Mapbox / MapboxStyle accessToken（对应类型时可选或必填） */
   accessToken?: string
   /** ArcGIS：是否优先使用预缓存瓦片 */
   usePreCachedTilesIfAvailable?: boolean
@@ -737,17 +838,40 @@ export interface ImageryAddOptions {
   visible?: boolean
 }
 
-export interface TerrainSetOptions {
-  type: 'url' | 'ellipsoid' | 'ion' | 'arcgis'
+export type TerrainType = 'url' | 'ellipsoid' | 'ion' | 'arcgis' | '3dtiles'
+
+/**
+ * 场景级地形显示参数（与 TerrainSetOptions 字段平铺）。
+ * 其中垂直夸张实际作用于 Scene：走 Cesium 垂直夸张管线的 Globe、Model、3D Tiles 等都会受影响，
+ * 不是只把地形瓦片拉高。
+ */
+export interface TerrainGlobeOptions {
+  /** 场景垂直夸张倍数（映射 Cesium 1.148 的 Scene.verticalExaggeration），默认 1；不只缩放地形瓦片 */
+  terrainExaggeration?: number
+  /** 垂直夸张的参考高度（米，映射 Scene.verticalExaggerationRelativeHeight），默认 0 */
+  terrainExaggerationRelativeHeight?: number
+  /** 是否进行地形深度测试，默认 false */
+  depthTestAgainstTerrain?: boolean
+}
+
+export interface TerrainSetOptions extends TerrainGlobeOptions {
+  type: TerrainType
   url?: string
-  /** Cesium Ion 地形资产 id，type='ion' 时必填 */
+  /** Cesium Ion 地形资产 id；type='ion' 时必填，type='3dtiles' 时与 url 二选一 */
   assetId?: number
-  /** 可选：设置 Cesium.Ion.defaultAccessToken（全局，多实例共享） */
+  /** 可选：设置 Cesium.Ion.defaultAccessToken（全局，多实例共享）；type='3dtiles' 使用资产时同样生效 */
   accessToken?: string
   /** ArcGIS 地形 token，type='arcgis' 时可选 */
   token?: string
   requestVertexNormals?: boolean
   requestWaterMask?: boolean
+  /** 是否请求地形元数据，type='url' / 'ion' 时可选 */
+  requestMetadata?: boolean
+}
+
+export interface TerrainSampleOptions {
+  /** 不传使用 sampleTerrainMostDetailed；传入则使用 sampleTerrain(level)（非负整数） */
+  level?: number
 }
 
 export interface SkyboxSetOptions {
@@ -768,11 +892,185 @@ export interface LightingSetOptions {
   globeShow?: boolean
 }
 
+/** 大气动态光照来源：none 不使用，scene 使用场景当前光源，sun 始终使用太阳方向 */
+export type AtmosphereDynamicLighting = 'none' | 'scene' | 'sun'
+
+/** 天空大气的可配置字段（映射 scene.skyAtmosphere） */
+export interface AtmosphereSkyOptions {
+  show?: boolean
+  perFragment?: boolean
+  lightIntensity?: number
+  /** 色相偏移，按 Cesium 归一化色轮语义（1 为完整一圈），不是角度 */
+  hueShift?: number
+  saturationShift?: number
+  brightnessShift?: number
+}
+
+/** 地球表面大气的可配置字段（映射 globe.atmosphere*）；显示开关仍由 map.lighting.showGroundAtmosphere 管理 */
+export interface AtmosphereGroundOptions {
+  lightIntensity?: number
+  hueShift?: number
+  saturationShift?: number
+  brightnessShift?: number
+}
+
+/** 3D Tiles / Model 等内容的大气着色字段（映射 scene.atmosphere） */
+export interface AtmosphereContentOptions {
+  lightIntensity?: number
+  hueShift?: number
+  saturationShift?: number
+  brightnessShift?: number
+  dynamicLighting?: AtmosphereDynamicLighting
+}
+
+export interface AtmosphereSetOptions {
+  sky?: AtmosphereSkyOptions
+  ground?: AtmosphereGroundOptions
+  content?: AtmosphereContentOptions
+}
+
+export interface AtmosphereSkyInfo {
+  show: boolean
+  perFragment: boolean
+  lightIntensity: number
+  hueShift: number
+  saturationShift: number
+  brightnessShift: number
+}
+
+export interface AtmosphereGroundInfo {
+  lightIntensity: number
+  hueShift: number
+  saturationShift: number
+  brightnessShift: number
+}
+
+export interface AtmosphereContentInfo {
+  lightIntensity: number
+  hueShift: number
+  saturationShift: number
+  brightnessShift: number
+  dynamicLighting: AtmosphereDynamicLighting
+}
+
+export interface AtmosphereInfo {
+  sky: AtmosphereSkyInfo
+  ground: AtmosphereGroundInfo
+  content: AtmosphereContentInfo
+}
+
+/** 原生大气距离雾配置（映射 scene.fog） */
+export interface FogSetOptions {
+  enabled?: boolean
+  renderable?: boolean
+  density?: number
+  heightScalar?: number
+  heightFalloff?: number
+  maxHeight?: number
+  visualDensityScalar?: number
+  screenSpaceErrorFactor?: number
+  minimumBrightness?: number
+}
+
+export interface FogInfo {
+  enabled: boolean
+  renderable: boolean
+  density: number
+  heightScalar: number
+  heightFalloff: number
+  maxHeight: number
+  visualDensityScalar: number
+  screenSpaceErrorFactor: number
+  minimumBrightness: number
+}
+
+/** 场景级阴影地图配置（映射 scene.shadowMap），不自动修改各内容对象的阴影模式 */
+export interface ShadowSetOptions {
+  enabled?: boolean
+  darkness?: number
+  size?: number
+  softShadows?: boolean
+  normalOffset?: boolean
+  fadingEnabled?: boolean
+  maximumDistance?: number
+}
+
+export interface ShadowInfo {
+  enabled: boolean
+  darkness: number
+  size: number
+  softShadows: boolean
+  normalOffset: boolean
+  fadingEnabled: boolean
+  maximumDistance: number
+}
+
 export interface PostProcessAddOptions {
   fragmentShader: string
   uniforms?: Record<string, JsonValue>
   textureScale?: number
   sampleMode?: 'nearest' | 'linear'
+}
+
+export type PostProcessTonemapper = 'pbrNeutral' | 'aces' | 'filmic' | 'reinhard' | 'modifiedReinhard'
+
+export interface PostProcessBloomOptions {
+  enabled?: boolean
+  contrast?: number
+  brightness?: number
+  delta?: number
+  sigma?: number
+  stepSize?: number
+  glowOnly?: boolean
+}
+
+export interface PostProcessBloomInfo {
+  enabled: boolean
+  contrast: number
+  brightness: number
+  delta: number
+  sigma: number
+  stepSize: number
+  glowOnly: boolean
+}
+
+export interface PostProcessAmbientOcclusionOptions {
+  enabled?: boolean
+  intensity?: number
+  bias?: number
+  lengthCap?: number
+  directionCount?: number
+  stepCount?: number
+  ambientOcclusionOnly?: boolean
+}
+
+export interface PostProcessAmbientOcclusionInfo {
+  enabled: boolean
+  intensity: number
+  bias: number
+  lengthCap: number
+  directionCount: number
+  stepCount: number
+  ambientOcclusionOnly: boolean
+}
+
+/** Cesium 原生内置后处理配置；hdr 为 true 时色调映射与曝光才生效 */
+export interface PostProcessBuiltinSetOptions {
+  hdr?: boolean
+  tonemapper?: PostProcessTonemapper
+  exposure?: number
+  fxaa?: boolean
+  bloom?: PostProcessBloomOptions
+  ambientOcclusion?: PostProcessAmbientOcclusionOptions
+}
+
+export interface PostProcessBuiltinInfo {
+  hdr: boolean
+  tonemapper: PostProcessTonemapper
+  exposure: number
+  fxaa: boolean
+  bloom: PostProcessBloomInfo
+  ambientOcclusion: PostProcessAmbientOcclusionInfo
 }
 
 export interface TilesetAddOptions {
@@ -783,12 +1081,101 @@ export interface TilesetAddOptions {
   meta?: JsonValue
   /** 透传给 Cesium3DTileset.fromUrl 的选项 */
   tilesetOptions?: Record<string, unknown>
+  /** 3D Tiles 声明式样式（Cesium3DTileStyle JSON）；与 customShader 不能同时设置 */
+  tileStyle?: TilesetStyle | null
+  /** 纯 JSON 的 CustomShader 配置；与 tileStyle 不能同时设置 */
+  customShader?: TilesetCustomShader | null
+  /** 相对 3D Tiles 根节点坐标系的裁剪平面集合 */
+  clippingPlanes?: TilesetClippingPlanes | null
 }
 
 export interface TilesetUpdateOptions {
   url?: string
   tilesetOptions?: Record<string, unknown>
   meta?: JsonValue
+  tileStyle?: TilesetStyle | null
+  customShader?: TilesetCustomShader | null
+  clippingPlanes?: TilesetClippingPlanes | null
+}
+
+/**
+ * Cesium3DTileStyle 的声明式 JSON。
+ * 支持 show / color / pointSize / label* / meta 等样式字段及其表达式字符串，不接收函数。
+ */
+export type TilesetStyle = Record<string, JsonValue>
+
+/** 3D Tiles 对象描述模型中的 style（运行时视觉配置与源配置使用同一份可同步数据） */
+export interface TilesetDescriptorStyle {
+  url: string
+  options?: Record<string, JsonValue>
+  tileStyle?: TilesetStyle
+  customShader?: TilesetCustomShader
+  clippingPlanes?: TilesetClippingPlanes
+}
+
+export type TilesetInfo = EntityInfo<TilesetDescriptorStyle>
+
+export type TilesetShaderMode = 'modifyMaterial' | 'replaceMaterial'
+export type TilesetShaderTranslucencyMode = 'inherit' | 'opaque' | 'translucent'
+export type TilesetShaderLightingModel = 'unlit' | 'pbr'
+
+export type TilesetShaderUniformType =
+  | 'float'
+  | 'int'
+  | 'bool'
+  | 'vec2'
+  | 'vec3'
+  | 'vec4'
+  | 'ivec2'
+  | 'ivec3'
+  | 'ivec4'
+  | 'mat2'
+  | 'mat3'
+  | 'mat4'
+
+/** 与 Cesium.UniformSpecifier 一一对应的 JSON 形式；矩阵按列主序展开 */
+export interface TilesetShaderUniform {
+  type: TilesetShaderUniformType
+  value: number | boolean | number[]
+}
+
+export type TilesetShaderVaryingType = 'float' | 'vec2' | 'vec3' | 'vec4' | 'mat2' | 'mat3' | 'mat4'
+
+export interface TilesetCustomShader {
+  mode?: TilesetShaderMode
+  lightingModel?: TilesetShaderLightingModel
+  translucencyMode?: TilesetShaderTranslucencyMode
+  uniforms?: Record<string, TilesetShaderUniform>
+  varyings?: Record<string, TilesetShaderVaryingType>
+  /** GLSL 源码，必须包含 void vertexMain(VertexInput, inout czm_modelVertexOutput) */
+  vertexShaderText?: string
+  /** GLSL 源码，必须包含 void fragmentMain(FragmentInput, inout czm_modelMaterial) */
+  fragmentShaderText?: string
+}
+
+export interface TilesetClippingPlane {
+  /** 裁剪坐标系中的法线方向；不要求单位长度，SDK 会归一化并按比例修正 distance */
+  normal: { x: number; y: number; z: number }
+  /** 沿法线的有符号距离；Cesium 会裁剪 normal·p + distance < 0 的一侧 */
+  distance: number
+}
+
+export interface TilesetClippingPlanes {
+  planes: TilesetClippingPlane[]
+  enabled?: boolean
+  /** true：位于任一平面外侧即裁剪；false：位于所有平面外侧才裁剪 */
+  unionClippingRegions?: boolean
+  edgeColor?: string
+  edgeWidth?: number
+  /** 4×4 列主序矩阵，相对裁剪坐标系增加一次变换 */
+  modelMatrix?: number[]
+}
+
+export interface TilesetPickOptions {
+  /** drillPick 的最大命中数，默认 10 */
+  limit?: number
+  /** 只返回指定 3D Tiles 对象的要素 */
+  tilesetId?: string
 }
 
 export interface DataSourceAddOptions {

@@ -59,3 +59,86 @@ map.primitive.update('box-1', 'primitive:box', { style: { pixelSize: 8 } })
 
 // @ts-expect-error type 与 id 对应对象必须是 entity/primitive 类型
 map.entity.get('unknown', 'tileset:tileset')
+
+map.tileset.add({
+  url: '/tiles/tileset.json',
+  tileStyle: { color: 'color("orange")' },
+  clippingPlanes: { planes: [{ normal: { x: 0, y: 0, z: 1 }, distance: 10 }] },
+})
+map.tileset.setStyle('tiles-1', { show: '${Height} > 0' })
+map.tileset.update('tiles-1', {
+  tileStyle: null,
+  customShader: {
+    lightingModel: 'unlit',
+    uniforms: { u_color: { type: 'vec4', value: [0.1, 0.6, 0.9, 1] } },
+    fragmentShaderText:
+      'void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) { material.diffuse = u_color.rgb; }',
+  },
+})
+map.tileset.update('tiles-1', { clippingPlanes: null })
+const tileStyle: 'unlit' | 'pbr' | undefined = map.tileset.getCustomShader('tiles-1')?.lightingModel
+void tileStyle
+const clipped = map.tileset.getClippingPlanes('tiles-1')
+if (clipped) {
+  const distance: number = clipped.planes[0].distance
+  void distance
+}
+const tilePicks = map.tileset.pick({ x: 10, y: 20 }, { limit: 5, tilesetId: 'tiles-1' })
+for (const tilePick of tilePicks) {
+  const featureId: number = tilePick.featureId
+  const tilesetId: string = tilePick.tilesetId
+  void featureId
+  void tilesetId
+}
+for (const pick of map.mouseEvent.pick({ x: 10, y: 20 })) {
+  if (pick.type === 'tileset:feature') {
+    const properties = pick.properties
+    void properties
+  }
+}
+
+map.atmosphere.set({
+  sky: { show: true, perFragment: true, lightIntensity: 50, hueShift: 0.1 },
+  ground: { lightIntensity: 10, brightnessShift: 0.05 },
+  content: { dynamicLighting: 'sun', saturationShift: -0.1 },
+})
+map.atmosphere.update({ sky: { show: false } })
+const atmosphere = map.atmosphere.get()
+const atmosphereLight: number = atmosphere.sky.lightIntensity
+const atmosphereDynamicLighting: 'none' | 'scene' | 'sun' = atmosphere.content.dynamicLighting
+void atmosphereLight
+void atmosphereDynamicLighting
+// @ts-expect-error 动态大气光照枚举不接受其他字符串
+map.atmosphere.set({ content: { dynamicLighting: 'moon' } })
+
+map.fog.set({ enabled: true, density: 0.001, heightFalloff: 0.5 })
+map.fog.update({ renderable: false })
+const fog = map.fog.get()
+const fogDensity: number = fog.density
+void fogDensity
+// @ts-expect-error fog 不包含 color 字段
+map.fog.set({ color: '#ffffff' })
+
+map.shadow.set({ enabled: true, darkness: 0.4, size: 2048, softShadows: true })
+map.shadow.update({ maximumDistance: 5000 })
+const shadow = map.shadow.get()
+const shadowSize: number = shadow.size
+void shadowSize
+// @ts-expect-error shadow 不包含 shadows 字段
+map.shadow.set({ shadows: true })
+
+map.postProcess.setBuiltin({
+  hdr: true,
+  tonemapper: 'aces',
+  exposure: 1.2,
+  fxaa: true,
+  bloom: { enabled: true, contrast: 128, glowOnly: false },
+  ambientOcclusion: { enabled: true, directionCount: 8, stepCount: 32 },
+})
+const builtin = map.postProcess.getBuiltin()
+const tone: 'pbrNeutral' | 'aces' | 'filmic' | 'reinhard' | 'modifiedReinhard' = builtin.tonemapper
+const exposure: number = builtin.exposure
+void tone
+void exposure
+// @ts-expect-error tonemapper 枚举不接受 Cesium 原生大写名称
+map.postProcess.setBuiltin({ tonemapper: 'ACES' })

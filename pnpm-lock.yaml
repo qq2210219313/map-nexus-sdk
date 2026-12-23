@@ -28,9 +28,6 @@ importers:
       '@lezer/common':
         specifier: 1.5.7
         version: 1.5.7
-      '@lezer/javascript':
-        specifier: 1.5.8
-        version: 1.5.8
       cesium:
         specifier: 1.148.1
         version: 1.148.1

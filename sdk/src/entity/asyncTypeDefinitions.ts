@@ -2,6 +2,12 @@ import * as Cesium from 'cesium'
 import { normalizeObjectStyle, toJsonValue } from '../common/json'
 import type { EntityDescriptor, JsonValue } from '../types/public'
 import type { ObjectTypeDefinition, RuntimeContext, RuntimeHandle } from './entityDefinitions'
+import {
+  applyTilesetVisualConfig,
+  destroyTilesetShader,
+  normalizeTilesetVisualInput,
+  type TilesetVisualConfig,
+} from './tilesetRuntime'
 
 function readUrlAndOptions(descriptor: EntityDescriptor): { url: string; options: Record<string, JsonValue> | undefined } {
   const style = descriptor.style
@@ -18,12 +24,22 @@ function readUrlAndOptions(descriptor: EntityDescriptor): { url: string; options
   return { url: style.url, options }
 }
 
+function readTilesetVisual(descriptor: EntityDescriptor): TilesetVisualConfig {
+  return normalizeTilesetVisualInput({
+    tileStyle: descriptor.style.tileStyle,
+    customShader: descriptor.style.customShader,
+    clippingPlanes: descriptor.style.clippingPlanes,
+  })
+}
+
 function createTilesetRuntime(initialDescriptor: EntityDescriptor, ctx: RuntimeContext): RuntimeHandle {
   const id = initialDescriptor.id
+  let currentDescriptor = initialDescriptor
   let visible = ctx.layer.isVisible(initialDescriptor.layerId) && initialDescriptor.selfVisible
   let disposed = false
   let loadToken = 0
-  let styleKey = JSON.stringify(initialDescriptor.style)
+  let sourceKey = JSON.stringify(readUrlAndOptions(initialDescriptor))
+  let visualKey = JSON.stringify(readTilesetVisual(initialDescriptor))
   let tileset: Cesium.Cesium3DTileset | null = null
 
   const removeCurrent = (): void => {
@@ -38,14 +54,19 @@ function createTilesetRuntime(initialDescriptor: EntityDescriptor, ctx: RuntimeC
       }
     }
     try {
+      destroyTilesetShader(current)
+    } catch {
+      // 场景销毁中忽略
+    }
+    try {
       current.destroy()
     } catch {
       // 已随场景销毁时忽略
     }
   }
 
-  const startLoad = (descriptor: EntityDescriptor): void => {
-    const { url, options } = readUrlAndOptions(descriptor)
+  const startLoad = (): void => {
+    const { url, options } = readUrlAndOptions(currentDescriptor)
     const token = ++loadToken
     Cesium.Cesium3DTileset.fromUrl(url, options as Cesium.Cesium3DTileset.ConstructorOptions)
       .then((loaded) => {
@@ -57,19 +78,32 @@ function createTilesetRuntime(initialDescriptor: EntityDescriptor, ctx: RuntimeC
           }
           return
         }
+        try {
+          applyTilesetVisualConfig(loaded, readTilesetVisual(currentDescriptor))
+        } catch (error) {
+          try {
+            destroyTilesetShader(loaded)
+            loaded.destroy()
+          } catch {
+            // 忽略
+          }
+          const message = error instanceof Error ? error.message : String(error)
+          ctx.bus.emit('tileset', 'error', { id, type: currentDescriptor.type, message })
+          return
+        }
         tileset = loaded
         loaded.show = visible
         ctx.viewer.scene.primitives.add(loaded)
-        ctx.bus.emit('tileset', 'ready', { id, type: descriptor.type })
+        ctx.bus.emit('tileset', 'ready', { id, type: currentDescriptor.type })
       })
       .catch((error: unknown) => {
         if (disposed || token !== loadToken) return
         const message = error instanceof Error ? error.message : String(error)
-        ctx.bus.emit('tileset', 'error', { id, type: descriptor.type, message })
+        ctx.bus.emit('tileset', 'error', { id, type: currentDescriptor.type, message })
       })
   }
 
-  startLoad(initialDescriptor)
+  startLoad()
 
   return {
     kind: 'other',
@@ -82,35 +116,64 @@ function createTilesetRuntime(initialDescriptor: EntityDescriptor, ctx: RuntimeC
       visible = layerVisible && selfVisible
       if (tileset) tileset.show = visible
     },
+    getTileset() {
+      return tileset
+    },
     update(nextDescriptor) {
-      visible = ctx.layer.isVisible(nextDescriptor.layerId) && nextDescriptor.selfVisible
-      const nextKey = JSON.stringify(nextDescriptor.style)
-      if (nextKey === styleKey) {
-        if (tileset) tileset.show = visible
+      const nextVisible = ctx.layer.isVisible(nextDescriptor.layerId) && nextDescriptor.selfVisible
+      const nextSource = readUrlAndOptions(nextDescriptor)
+      const nextVisual = readTilesetVisual(nextDescriptor)
+      const nextSourceKey = JSON.stringify(nextSource)
+      const nextVisualKey = JSON.stringify(nextVisual)
+      const sourceChanged = nextSourceKey !== sourceKey
+      const visualChanged = nextVisualKey !== visualKey
+      // 视觉参数是原地能力：只更新样式/着色器/裁剪平面时不重载 3D Tiles。
+      if (!sourceChanged && visualChanged && tileset) {
+        applyTilesetVisualConfig(tileset, nextVisual)
+      }
+      currentDescriptor = nextDescriptor
+      visible = nextVisible
+      if (sourceChanged) {
+        sourceKey = nextSourceKey
+        visualKey = nextVisualKey
+        loadToken += 1
+        removeCurrent()
+        startLoad()
         return
       }
-      readUrlAndOptions(nextDescriptor) // 先校验，失败时不破坏当前 tileset
-      styleKey = nextKey
-      loadToken += 1
-      removeCurrent()
-      startLoad(nextDescriptor)
+      if (visualChanged) visualKey = nextVisualKey
+      if (tileset) tileset.show = visible
     },
   }
 }
 
-/** 3D Tiles：独立图层适配器（tileset.show），按源配置同步 */
+/** 3D Tiles：独立图层适配器（tileset.show），源配置变更重载，视觉配置原地生效 */
 export const TILESET_TYPE_DEFINITIONS: readonly ObjectTypeDefinition[] = [
   {
     type: 'tileset:tileset',
     module: 'tileset',
     positionKind: 'none',
-    styleKeys: ['url', 'options'],
+    styleKeys: ['url', 'options', 'tileStyle', 'customShader', 'clippingPlanes'],
     styleRequired: true,
     requiredStyleKeys: ['url'],
     sync: true,
+    normalizeStyle(style) {
+      const { url, options } = readUrlAndOptions({ style } as EntityDescriptor)
+      const visual = normalizeTilesetVisualInput(style)
+      return {
+        url,
+        ...(options !== undefined ? { options } : {}),
+        ...visual,
+      } as unknown as Record<string, JsonValue>
+    },
     validateDescriptor(descriptor) {
-      normalizeObjectStyle(descriptor.style, ['url', 'options'], 'tileset:tileset')
+      normalizeObjectStyle(
+        descriptor.style,
+        ['url', 'options', 'tileStyle', 'customShader', 'clippingPlanes'],
+        'tileset:tileset',
+      )
       readUrlAndOptions(descriptor)
+      readTilesetVisual(descriptor)
     },
     createRuntime(descriptor, ctx) {
       return createTilesetRuntime(descriptor, ctx)
@@ -122,7 +185,7 @@ export const TILESET_TYPE_DEFINITIONS: readonly ObjectTypeDefinition[] = [
         runtime.setVisible?.(ctx.layer.isVisible(descriptor.layerId), descriptor.selfVisible)
       }
     },
-    disposeRuntime(runtime) {
+    disposeRuntime(runtime, _descriptor, _ctx) {
       if (runtime.kind === 'other') runtime.dispose()
     },
     moveRuntime(runtime, _fromLayerId, toLayerId, descriptor, ctx) {

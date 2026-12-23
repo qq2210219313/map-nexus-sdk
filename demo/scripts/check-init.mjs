@@ -120,7 +120,7 @@ try {
     await page.waitForFunction(
       (methodId) => {
         const state = window.demo?.getState?.()
-        return Boolean(state && state.activeMethodId === methodId && !state.running && state.lastRunStatus === 'ok' && state.objectCount > 30)
+        return Boolean(state && state.activeMethodId === methodId && !state.running && state.lastRunStatus === 'ok' && state.objectCount >= 20)
       },
       id,
       { timeout: 120000 },
@@ -345,7 +345,7 @@ try {
     await page.screenshot({ path: resolve(artifactDir, 'init-pure-globe.png') })
     await runExample('map.entity.point.add')
     const afterExample = await page.evaluate(() => window.demo.getState().objectCount)
-    assert(afterExample > 30, `重建后运行示例失败: ${afterExample}`)
+    assert(afterExample >= 20, `重建后运行示例失败: ${afterExample}`)
 
     // 通过不存在的 fullscreenElement 触发 Viewer 创建失败，验证自动恢复上一次可用配置。
     await openInitFromOtherDemo()

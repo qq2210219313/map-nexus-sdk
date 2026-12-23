@@ -34,7 +34,7 @@ const SAMPLES: Record<string, unknown> = {
     id: 'atlas-update-b',
     type: 'entity:point',
     patch: {
-      position: { lng: 0, lat: -0.004, height: 120 },
+      position: { lng: -0.012, lat: 0.008, height: 160 },
       style: {
         pixelSize: 42,
         color: '#ff6ec7',
@@ -44,7 +44,7 @@ const SAMPLES: Record<string, unknown> = {
       meta: { revision: 2, changed: 'style + position + meta' },
     },
   },
-  'map.primitive.box': {
+  'map.primitive.box.add': {
     options: {
       id: 'atlas-primitive-box-a',
       position: [-0.011, 0, 150],
@@ -58,7 +58,7 @@ const SAMPLES: Record<string, unknown> = {
       },
     },
   },
-  'map.primitive.update': {
+  'map.primitive.box.update': {
     id: 'atlas-primitive-update',
     type: 'primitive:box',
     patch: {
@@ -212,7 +212,7 @@ function setNested(target: Record<string, unknown>, path: string, value: unknown
 }
 
 /** 把该方法的参数文档映射为一份示例调用参数 JSON。 */
-export function buildExampleInput(method: DemoMethod): unknown {
+function buildExampleInput(method: DemoMethod): unknown {
   const manual = SAMPLES[method.id]
   if (manual !== undefined) return manual
   const sample: Record<string, unknown> = {}

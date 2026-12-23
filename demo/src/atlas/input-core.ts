@@ -52,7 +52,7 @@ log('已注册右键监听，token=' + token)`),
     returns: 'string — 订阅 token。',
     params: [param('cb', '(event: MouseEventPayload) => void', '移动回调；event.lngLat 可能为空，应先判断。', true)],
     scenarios: ['注册 move 回调', '节流输出经纬高', '安全处理空 lngLat', 'onCleanup 退订'],
-    code: withStage(`map.entity.ellipse({ id: 'atlas-move-platform', position: at(0, 0, 20), style: { semiMajorAxis: 900, semiMinorAxis: 900, height: 20, fill: true, fillColor: '#5ee8ff22', outline: true, outlineColor: '#5ee8ff', outlineWidth: 2 } })
+    code: withStage(`caption('atlas-move-hint', '移动鼠标：查看 RUN OUTPUT 的经纬高', 0, 0, '#d6f8ff')
 let last = 0
 let count = 0
 let skipped = 0
@@ -87,7 +87,7 @@ if (screen) {
 } else {
   log('目标点在屏幕外，无法拾取')
 }
-map.entity.point({ id: 'atlas-pick-companion', position: at(-0.011, 0, 80), style: { pixelSize: 22, color: '#ffcf70', outlineColor: '#ffffff', outlineWidth: 2 } })`),
+caption('atlas-pick-hint', '拾取目标：由世界坐标换算屏幕坐标', 0, -0.008, '#d6f8ff')`),
   },
   {
     id: 'map.mouseEvent.unLeftClick',
@@ -171,7 +171,7 @@ const RAW_METHODS: MethodSeed[] = [
     ],
     ['直接创建原生 Entity', '返回 RawDrawResult', '不进注册表与图层', 'onCleanup 移除'],
     `{ position: at(0, 0, 90), style: { pixelSize: 38, color: '#5ee8ff', outlineColor: '#ffffff', outlineWidth: 4, disableDepthTestDistance: 50000000 } }`,
-    'raw.point → Cesium.Entity · 不进入注册表',
+    '原生点：不进入注册表与图层',
   ),
   rawSeed(
     'polyline',
@@ -189,13 +189,13 @@ const RAW_METHODS: MethodSeed[] = [
     ],
     ['直接创建原生折线', 'RawDrawResult.entity', '不参与图层管理', 'onCleanup 移除'],
     `{ positions: [at(-0.017, -0.010, 80), at(-0.006, 0.008, 220), at(0.006, -0.006, 130), at(0.018, 0.010, 200)], style: { width: 10, color: '#ffcf70', depthFailMaterial: '#ff6ec780', zIndex: 6, distanceDisplayCondition: { near: 0, far: 30000 } } }`,
-    'raw.polyline → 原生折线 · 不参与图层',
+    '原生折线：不进入注册表与图层',
   ),
   rawSeed(
     'polygon',
     '原生绘制面',
     '直接创建带填充、拉伸与轮廓的多边形，返回 Cesium Entity 供自由控制。',
-    'raw.polygon 只接受 positions 与 PolygonStyle。示例画出六边形能量场，开启 fill / outline / height / extrudedHeight；由于不进注册表，map.entity.has 返回 false，但原生实体已加入 viewer.entities。',
+    'raw.polygon 只接受 positions 与 PolygonStyle。示例画出五边形，开启 fill / outline / height / extrudedHeight；由于不进注册表，map.entity.has 返回 false，但原生实体已加入 viewer.entities。',
     [
       param('options.positions', 'PositionInput[]', '多边形外环坐标。', true),
       styleParam('fill', '是否填充。', 'boolean'),
@@ -210,7 +210,7 @@ const RAW_METHODS: MethodSeed[] = [
     ],
     ['直接创建原生多边形', '完整 PolygonStyle', '不进同步与图层', 'onCleanup 移除'],
     `{ positions: [at(-0.016, -0.009), at(0.016, -0.009), at(0.021, 0.003), at(0.007, 0.014), at(-0.012, 0.010)], style: { fill: true, fillColor: '#6d66ff66', outline: true, outlineColor: '#e4e0ff', outlineWidth: 4, height: 20, extrudedHeight: 200, heightReference: 'none', perPositionHeight: false } }`,
-    'raw.polygon → 原生多边形 · 不进注册表',
+    '原生多边形：不进入注册表与图层',
   ),
   rawSeed(
     'box',
@@ -229,7 +229,7 @@ const RAW_METHODS: MethodSeed[] = [
     ],
     ['直接创建原生盒体', 'dimensions 必填', 'orientation 姿态', 'onCleanup 移除'],
     `{ position: at(0, 0, 170), style: { dimensions: { length: 600, width: 420, height: 320 }, color: '#3d91ffbb', outline: true, outlineColor: '#defcff', outlineWidth: 3, orientation: { heading: 20, pitch: 0, roll: 0 } } }`,
-    'raw.box → Cesium.Entity · 不进入注册表',
+    '原生盒体：不进入注册表与图层',
   ),
   rawSeed(
     'label',
@@ -255,8 +255,8 @@ const RAW_METHODS: MethodSeed[] = [
       styleParam('distanceDisplayCondition', '距离显示区间。', '{ near,far }'),
     ],
     ['直接创建原生 label', '字体 / 描边 / 背景全部覆盖', '显示在 Cesium.Entity 上', 'onCleanup 移除'],
-    `{ position: at(0, 0, 180), style: { text: 'RAW.LABEL / native Cesium.Entity', font: '700 22px "Microsoft YaHei", sans-serif', fillColor: '#e9fbff', outlineColor: '#020712', outlineWidth: 4, style: 'fill_and_outline', showBackground: true, backgroundColor: '#07152bee', backgroundPadding: { x: 14, y: 9 }, pixelOffset: { x: 0, y: 0 }, scale: 1, heightReference: 'none', disableDepthTestDistance: 50000000, scaleByDistance: { near: 1500, nearValue: 1.2, far: 9000, farValue: 0.65 }, distanceDisplayCondition: { near: 0, far: 30000 } } }`,
-    'raw.label → 原生 Cesium.Entity · 不在注册表',
+    `{ position: at(0, 0, 180), style: { text: '原生标注\\n不进入注册表与图层', font: '700 22px "Microsoft YaHei", sans-serif', fillColor: '#e9fbff', outlineColor: '#020712', outlineWidth: 4, style: 'fill_and_outline', showBackground: true, backgroundColor: '#07152bee', backgroundPadding: { x: 14, y: 9 }, pixelOffset: { x: 0, y: 0 }, scale: 1, heightReference: 'none', disableDepthTestDistance: 50000000, scaleByDistance: { near: 1500, nearValue: 1.2, far: 9000, farValue: 0.65 }, distanceDisplayCondition: { near: 0, far: 30000 } } }`,
+    '原生标注：不进入注册表与图层',
   ),
 ]
 
@@ -310,7 +310,8 @@ const cartesian = map.utils.lngLatToCartesian(ORIGIN.lng, ORIGIN.lat, 100)
 const screen = map.utils.worldToScreen(cartesian)
 log('worldToScreen → ' + (screen ? screen.x.toFixed(1) + ', ' + screen.y.toFixed(1) : 'null（目标不在视口）'))
 const farOutside = map.utils.worldToScreen({ x: 1, y: 2, z: 3 })
-log('屏幕外 → ' + farOutside)`),
+log('屏幕外 → ' + farOutside)
+caption('atlas-screen-hint', '目标点：世界坐标已投影为屏幕坐标', 0, -0.008, '#d6f8ff')`),
   },
   {
     id: 'map.utils.screenToWorld',
@@ -323,7 +324,6 @@ log('屏幕外 → ' + farOutside)`),
     scenarios: ['画布中心拾取', '得到世界坐标', '转回经纬高验证', '空白或天空返回 null'],
     code: withStage(`const canvas = map.getViewer().canvas
 const screen = { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 }
-map.entity.ellipse({ id: 'atlas-world-target', position: at(0, 0, 20), style: { semiMajorAxis: 1300, semiMinorAxis: 1300, height: 20, fill: true, fillColor: '#2ed7ff33', outline: true, outlineColor: '#5ee8ff', outlineWidth: 3 } })
 const world = map.utils.screenToWorld(screen)
 if (world) {
   const geo = map.utils.cartesianToLngLat(world)
@@ -331,7 +331,8 @@ if (world) {
   log('对应经纬高：lng=' + geo.lng.toFixed(6) + '，lat=' + geo.lat.toFixed(6) + '，height=' + geo.height.toFixed(2))
 } else {
   log('画布中心没有可拾取的世界坐标')
-}`),
+}
+caption('atlas-world-hint', '屏幕中心：反查世界坐标并还原经纬高', 0, 0, '#d6f8ff')`),
   },
 ]
 
@@ -374,7 +375,7 @@ map.off(token)
 map.off(token)
 map.entity.point({ id: 'atlas-off-after', position: at(0, 0, 80), style: { pixelSize: 28, color: '#a78bfa', outlineColor: '#ffffff', outlineWidth: 2 } })
 log('off 后创建对象，entity:add 回调次数=' + calls)
-caption('atlas-map-off-tag', 'off(token) → 回调次数 0', 0, -0.012, '#e1dcff')`),
+caption('atlas-map-off-tag', '已退订：回调次数为 0', 0, -0.012, '#e1dcff')`),
   },
   {
     id: 'map.onChange',
@@ -396,7 +397,7 @@ map.entity.remove('atlas-change-point')
 map.entity.point({ id: 'atlas-change-keep', position: at(0.010, 0, 80), style: { pixelSize: 24, color: '#ffcf70' } })
 map.offChange(token)
 log('捕获 action：' + actions.join(' → ') + '（共 ' + actions.length + ' 条）')
-caption('atlas-onchange-tag', 'onChange · ' + actions.slice(0, 3).join(' / '), 0, -0.012, '#d6f8ff')`),
+caption('atlas-onchange-tag', '收到的变更：' + actions.slice(0, 3).join(' / '), 0, -0.012, '#d6f8ff')`),
   },
   {
     id: 'map.offChange',
@@ -459,13 +460,13 @@ log('meta 恢复=' + JSON.stringify(map.entity.get('atlas-import-point').meta))`
     signature: 'map.getConfig(): MapConfig',
     title: '读取地图配置',
     summary: '读取四个运行时限制：单层对象、图层数量、显隐阈值节流与相机事件节流。',
-    description: 'getConfig 返回 MapConfig 的克隆，包含 maxEntitiesPerLayer、maxLayers、visibilitySwitchThresholdMs、cameraChangeThrottleMs、clockChangeThrottleMs。示例打印默认配置并创建一个点作为参照。',
+    description: 'getConfig 返回 MapConfig 的克隆，包含 maxEntitiesPerLayer、maxLayers、visibilitySwitchThresholdMs、cameraChangeThrottleMs、clockChangeThrottleMs。示例打印默认配置并用中文标签说明读取结果。',
     returns: 'MapConfig — 当前五个配置字段。',
     params: [],
-    scenarios: ['读取五个配置字段', '纯对象可序列化', '创建对象不受影响'],
+    scenarios: ['读取五个配置字段', '纯对象可序列化', '中文标签说明读取结果'],
     code: withStage(`const config = map.getConfig()
 log('当前配置：' + JSON.stringify(config))
-map.entity.point({ id: 'atlas-config-get-point', position: at(0, 0, 80), style: { pixelSize: 26, color: '#5ee8ff', outlineColor: '#ffffff', outlineWidth: 2 } })`),
+caption('atlas-config-get-tag', '当前地图配置：已读取 5 个字段', 0, 0, '#d6f8ff')`),
   },
   {
     id: 'map.setConfig',
@@ -490,7 +491,7 @@ const after = map.getConfig()
 log('before：maxEntitiesPerLayer=' + before.maxEntitiesPerLayer + '，cameraThrottle=' + before.cameraChangeThrottleMs)
 log('after：maxEntitiesPerLayer=' + after.maxEntitiesPerLayer + '，cameraThrottle=' + after.cameraChangeThrottleMs)
 log('未改的 maxLayers=' + after.maxLayers)
-map.entity.point({ id: 'atlas-config-set-point', position: at(0, 0, 80), style: { pixelSize: 26, color: '#ffcf70', outlineColor: '#ffffff', outlineWidth: 2 } })`),
+caption('atlas-config-set-tag', '配置已更新：maxEntitiesPerLayer 500，相机节流 120', 0, 0, '#ffe8ba')`),
   },
 ]
 

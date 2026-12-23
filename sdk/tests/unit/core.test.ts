@@ -3,6 +3,16 @@ import { Config, DEFAULT_CONFIG } from '../../src/map/Config'
 import { EventBus } from '../../src/map/EventBus'
 import { IdGenerator, normalizeClientId } from '../../src/common/id'
 import { SerializationError, normalizeMeta, toJsonValue } from '../../src/common/json'
+import {
+  normalizeTilesetClippingPlanes,
+  normalizeTilesetCustomShader,
+  normalizeTilesetStyle,
+  normalizeTilesetVisualInput,
+} from '../../src/entity/tilesetRuntime'
+import { normalizeAtmosphereSetOptions } from '../../src/scene/AtmosphereManager'
+import { normalizeFogSetOptions } from '../../src/scene/FogManager'
+import { normalizePostProcessBuiltinSetOptions } from '../../src/scene/PostProcessManager'
+import { normalizeShadowSetOptions } from '../../src/scene/ShadowManager'
 
 describe('EventBus', () => {
   it('支持精确事件、模块通配与 onAny', () => {
@@ -162,5 +172,134 @@ describe('JSON 可序列化校验', () => {
     expect(toJsonValue({ a: 1, b: undefined })).toEqual({ a: 1 })
     expect(normalizeMeta(undefined)).toBeUndefined()
     expect(normalizeMeta({ a: 1 })).toEqual({ a: 1 })
+  })
+})
+
+describe('3D Tiles 视觉配置校验', () => {
+  it('样式接受声明式 JSON，并拒绝未知字段或函数', () => {
+    const style = { color: 'color("orange")', show: '${Height} > 0' }
+    const normalized = normalizeTilesetStyle(style)
+    expect(normalized).toEqual(style)
+    expect(normalized).not.toBe(style)
+    expect(() => normalizeTilesetStyle({ colour: 'red' })).toThrow(/不支持字段/)
+    expect(() => normalizeTilesetStyle({ color: () => 'red' })).toThrow()
+  })
+
+  it('CustomShader 校验入口函数、uniform 形状与类型', () => {
+    const shader = {
+      fragmentShaderText:
+        'void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) { material.diffuse = u_color.rgb; }',
+      uniforms: { u_color: { type: 'vec4', value: [0.1, 0.6, 0.9, 1] } },
+      varyings: { v_mask: 'float' },
+    }
+    expect(normalizeTilesetCustomShader(shader)).toEqual(shader)
+    expect(() => normalizeTilesetCustomShader({ fragmentShaderText: 'void main() {}' })).toThrow(/fragmentMain/)
+    expect(() => normalizeTilesetCustomShader({})).toThrow(/至少需要/)
+    expect(() =>
+      normalizeTilesetCustomShader({
+        fragmentShaderText: shader.fragmentShaderText,
+        uniforms: { u_color: { type: 'vec4', value: [1, 0, 0] } },
+      }),
+    ).toThrow(/长度为 4/)
+    expect(() =>
+      normalizeTilesetCustomShader({
+        fragmentShaderText: shader.fragmentShaderText,
+        uniforms: { u_index: { type: 'int', value: 1.5 } },
+      }),
+    ).toThrow(/整数/)
+  })
+
+  it('裁剪平面归一化法线并同步修正 distance', () => {
+    const clipping = normalizeTilesetClippingPlanes({
+      planes: [{ normal: { x: 0, y: 0, z: 2 }, distance: 20 }],
+      edgeColor: '#00e5ff',
+      edgeWidth: 2,
+    })
+    expect(clipping.planes[0]?.normal).toEqual({ x: 0, y: 0, z: 1 })
+    expect(clipping.planes[0]?.distance).toBe(10)
+    expect(clipping.edgeWidth).toBe(2)
+    expect(() =>
+      normalizeTilesetClippingPlanes({ planes: [{ normal: { x: 0, y: 0, z: 0 }, distance: 0 }] }),
+    ).toThrow(/零向量/)
+    expect(() => normalizeTilesetClippingPlanes({ planes: [], edgeWidth: -1 })).toThrow(/不能小于 0/)
+  })
+
+  it('样式与 CustomShader 互斥，null 可按未配置处理', () => {
+    expect(() =>
+      normalizeTilesetVisualInput({
+        tileStyle: { color: 'color("orange")' },
+        customShader: {
+          fragmentShaderText:
+            'void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) { material.diffuse = vec3(1.0); }',
+        },
+      }),
+    ).toThrow(/不能同时设置/)
+    expect(normalizeTilesetVisualInput({ tileStyle: null, customShader: null, clippingPlanes: null })).toEqual({})
+  })
+})
+
+describe('场景效果配置校验', () => {
+  it('大气按组校验并只保留显式提供的字段', () => {
+    const input = {
+      sky: { show: false, perFragment: true, lightIntensity: 42 },
+      content: { dynamicLighting: 'sun', saturationShift: -0.2 },
+    }
+    const normalized = normalizeAtmosphereSetOptions(input)
+    expect(normalized).toEqual(input)
+    expect(normalized).not.toBe(input)
+    expect(normalized.sky).not.toBe(input.sky)
+    expect(normalizeAtmosphereSetOptions({ ground: { lightIntensity: 0 } })).toEqual({
+      ground: { lightIntensity: 0 },
+    })
+    expect(() => normalizeAtmosphereSetOptions({ sky: { colour: 'blue' } })).toThrow(/不支持字段/)
+    expect(() => normalizeAtmosphereSetOptions({ sky: { lightIntensity: -1 } })).toThrow(/不能小于 0/)
+    expect(() => normalizeAtmosphereSetOptions({ ground: null })).toThrow(/必须是对象/)
+    expect(() => normalizeAtmosphereSetOptions({ content: { dynamicLighting: 'moon' } })).toThrow(/none、scene 或 sun/)
+  })
+
+  it('雾与阴影校验范围、类型和未知字段', () => {
+    expect(normalizeFogSetOptions({ enabled: false, density: 0, minimumBrightness: 1 })).toEqual({
+      enabled: false,
+      density: 0,
+      minimumBrightness: 1,
+    })
+    expect(() => normalizeFogSetOptions({ heightFalloff: 0 })).toThrow(/必须大于 0/)
+    expect(() => normalizeFogSetOptions({ minimumBrightness: 1.1 })).toThrow(/不能大于 1/)
+    expect(() => normalizeFogSetOptions({ density: 'high' })).toThrow(/有限数字/)
+    expect(() => normalizeFogSetOptions({ enabled: 1 })).toThrow(/布尔值/)
+    expect(() => normalizeFogSetOptions({ fogColor: '#fff' })).toThrow(/不支持字段/)
+
+    expect(normalizeShadowSetOptions({ enabled: true, darkness: 0.5, size: 1024 })).toEqual({
+      enabled: true,
+      darkness: 0.5,
+      size: 1024,
+    })
+    expect(() => normalizeShadowSetOptions({ size: 1024.5 })).toThrow(/整数/)
+    expect(() => normalizeShadowSetOptions({ size: 0 })).toThrow(/不能小于 1/)
+    expect(() => normalizeShadowSetOptions({ darkness: 2 })).toThrow(/不能大于 1/)
+    expect(() => normalizeShadowSetOptions({ maximumDistance: 0 })).toThrow(/必须大于 0/)
+    expect(() => normalizeShadowSetOptions({ shadows: true })).toThrow(/不支持字段/)
+  })
+
+  it('内置后处理校验分组字段并拒绝未知或非法值', () => {
+    const input = {
+      hdr: true,
+      tonemapper: 'aces',
+      exposure: 1.2,
+      fxaa: true,
+      bloom: { enabled: true, contrast: 140, sigma: 2 },
+      ambientOcclusion: { intensity: 2, directionCount: 8, stepCount: 16 },
+    } as const
+    expect(normalizePostProcessBuiltinSetOptions(input)).toEqual(input)
+    expect(() => normalizePostProcessBuiltinSetOptions({ tonemapper: 'unknown' })).toThrow(/pbrNeutral/)
+    expect(() => normalizePostProcessBuiltinSetOptions({ exposure: 0 })).toThrow(/必须大于 0/)
+    expect(() => normalizePostProcessBuiltinSetOptions({ bloom: { size: 2 } })).toThrow(/不支持字段/)
+    expect(() => normalizePostProcessBuiltinSetOptions({ ambientOcclusion: { directionCount: 2.5 } })).toThrow(
+      /整数/,
+    )
+    expect(() => normalizePostProcessBuiltinSetOptions({ ambientOcclusion: { stepCount: 0 } })).toThrow(
+      /不能小于 1/,
+    )
+    expect(() => normalizePostProcessBuiltinSetOptions({ bloom: null })).toThrow(/必须是对象/)
   })
 })

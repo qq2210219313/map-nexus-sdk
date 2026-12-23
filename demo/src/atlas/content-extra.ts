@@ -1,6 +1,4 @@
-import { CAPTION_HELPER, STAGE_FLOOR, param, withStage } from './core'
-import { ENTITY_ADD_METHODS } from './entity'
-import { POINT_METHODS } from './point'
+import { param, withStage } from './core'
 import type { MethodSeed } from './types'
 import { DEMO_CONFIG, jsString } from '../map-config'
 
@@ -8,45 +6,17 @@ function seed(id: string, title: string, summary: string, description: string, r
   return { id, title, summary, description, returns, params, scenarios, code, signature: '' }
 }
 
-const primitive = (
-  name: string,
-  title: string,
-  summary: string,
-  description: string,
-  params: MethodSeed['params'],
-  scenarios: string[],
-  body: string,
-  camera = 5200,
-): MethodSeed => {
-  const item = seed(`map.primitive.${name}`, title, summary, description, 'string — 新图元的唯一 id，与 entity 共用 id 空间。', params, scenarios, withStage(body, camera, -48))
-  item.signature = `map.primitive.${name}(options): string`
-  return item
-}
-
-const entityAddParams = (key: string): MethodSeed['params'] =>
-  ENTITY_ADD_METHODS.find((item) => item.id === `map.entity.${key}.add`)?.params ??
-  POINT_METHODS.find((item) => item.id === `map.entity.${key}.add`)?.params ??
-  []
-
-/**
- * Primitive 管线只读取 Style 字段的一个子集，部分组合还会被运行时拒绝。
- * 这里按 primitiveDefinitions 的 builder 精确裁剪，避免把 entity 才支持的能力误标成可用。
- */
-const primitiveAddParams = (key: string, allowedStyleFields: string[]): MethodSeed['params'] =>
-  entityAddParams(key).filter(
-    (item) =>
-      !item.name.startsWith('options.style.') ||
-      allowedStyleFields.includes(item.name.slice('options.style.'.length)),
-  )
-
 const TILESET_ADD_PARAMS = [
   param('options', 'TilesetAddOptions', '3D Tiles 的加载配置。', true),
   param('options.url', 'string', 'tileset.json 的 URL；示例使用项目内置离线资源。', true),
-  param('options.id', 'string', '对象唯一 id；省略时由 SDK 生成。', false, '自动生成'),
+  param('options.id', 'string', '对象唯一 id；省略时由 SDK 自动生成。', false, '自动生成'),
   param('options.layerId', 'string', '绑定图层 id；省略进入主图层。', false, '主图层'),
   param('options.selfVisible', 'boolean', '对象自身显隐。', false, 'true'),
   param('options.meta', 'JsonValue', '可序列化的业务元数据。', false, 'undefined'),
   param('options.tilesetOptions', 'Record<string, unknown>', '原样透传给 Cesium3DTileset.fromUrl 的构造选项。', false, '{}'),
+  param('options.tileStyle', 'TilesetStyle | null', '3D Tiles 声明式样式（Cesium3DTileStyle JSON），与 customShader 互斥。'),
+  param('options.customShader', 'TilesetCustomShader | null', '纯 JSON 的 CustomShader 配置，与 tileStyle 互斥。'),
+  param('options.clippingPlanes', 'TilesetClippingPlanes | null', '相对 3D Tiles 根节点的裁剪平面集合。'),
 ]
 
 const GEO_DATA = `{
@@ -59,133 +29,6 @@ const GEO_DATA = `{
   ],
 }`
 
-export const PRIMITIVE_METHODS: MethodSeed[] = [
-  primitive(
-    'point',
-    '创建 Primitive 点',
-    '用 Primitive 点集合绘制像素发光点，覆盖该管线实际支持的 5 个样式字段。',
-    'primitive.point 的创建选项与 entity.point 同形，但 Primitive 管线只消费 pixelSize / color / outlineColor / outlineWidth / disableDepthTestDistance；heightReference、scaleByDistance、distanceDisplayCondition 属于 Entity 点管线，不会在 primitive:point 上生效，因此此表不把它们标成可用参数。',
-    primitiveAddParams('point', ['pixelSize', 'color', 'outlineColor', 'outlineWidth', 'disableDepthTestDistance']),
-    ['Primitive 点支持的 5 个样式字段', 'primitive:point 类型', '绑定图层', '点阵视觉'],
-    `for (let i = 0; i < 18; i += 1) {
-  const a = (Math.PI * 2 * i) / 18
-  map.primitive.point({
-    id: 'atlas-primitive-point-' + i,
-    position: at(Math.cos(a) * 0.014, Math.sin(a) * 0.014 * 0.9, 60 + (i % 3) * 50),
-    style: { pixelSize: 12 + (i % 3) * 5, color: i % 2 ? '#5ee8ff' : '#ffcf70', outlineColor: '#ffffff', outlineWidth: 2, disableDepthTestDistance: 50000000 },
-  })
-}
-map.primitive.point({ id: 'atlas-primitive-point-core', position: at(0, 0, 80), style: { pixelSize: 34, color: '#a78bfa', outlineColor: '#ffffff', outlineWidth: 3 } })
-log('primitive 点数量=' + map.primitive.listByLayer(map.layer.getMain()).filter((item) => item.type === 'primitive:point').length)
-caption('atlas-primitive-point-tag', 'primitive.point / PointStyle × 18', 0, -0.017, '#d9eaff')`,
-  ),
-  primitive(
-    'box',
-    '创建 Primitive 盒体',
-    '用 Primitive 管线创建发光盒体，保留尺寸、描边与旋转。',
-    'primitive.box 接收 BoxCreateOptions 的 dimensions / color / outline / outlineColor / outlineWidth / orientation 子集，对象 type 为 primitive:box。示例创建两个不同姿态的盒子作为对照。',
-    primitiveAddParams('box', ['dimensions', 'color', 'outline', 'outlineColor', 'outlineWidth', 'orientation']),
-    ['尺寸与描边', '旋转姿态', 'primitive:box 类型', '与 entity 盒体同配置'],
-    `map.primitive.box({ id: 'atlas-primitive-box-a', position: at(-0.011, 0, 150), style: { dimensions: { length: 480, width: 380, height: 260 }, color: '#347affbb', outline: true, outlineColor: '#dbfbff', outlineWidth: 3, orientation: { heading: 24, pitch: 0, roll: 0 } } })
-map.primitive.box({ id: 'atlas-primitive-box-b', position: at(0.011, 0, 110), style: { dimensions: { length: 320, width: 260, height: 200 }, color: '#b176ffbb', outline: true, outlineColor: '#f4eeff', outlineWidth: 2, orientation: { heading: -18, pitch: 0, roll: 12 } } })
-map.primitive.point({ id: 'atlas-primitive-box-apex', position: at(0, 0, 390), style: { pixelSize: 28, color: '#ffcf70', outlineColor: '#ffffff', outlineWidth: 2 } })
-caption('atlas-primitive-box-tag', 'primitive.box / dimensions + orientation', 0, -0.017, '#d9eaff')`,
-  ),
-  primitive(
-    'cylinder',
-    '创建 Primitive 圆柱',
-    '通过 Primitive 管线创建圆锥与圆柱，展示两个半径和长度的组合。',
-    'primitive.cylinder 接收 CylinderCreateOptions 的 length / topRadius / bottomRadius / color / outline / outlineColor / outlineWidth / orientation 子集，使用 primitive:cylinder 类型。示例同时创建上窄下宽和等径圆柱。',
-    primitiveAddParams('cylinder', ['length', 'topRadius', 'bottomRadius', 'color', 'outline', 'outlineColor', 'outlineWidth', 'orientation']),
-    ['上窄下宽', '等径圆柱', 'outline / outlineWidth', 'orientation 姿态'],
-    `map.primitive.cylinder({ id: 'atlas-primitive-cylinder-a', position: at(-0.010, 0, 190), style: { length: 380, topRadius: 28, bottomRadius: 110, color: '#42baffbb', outline: true, outlineColor: '#dbfbff', outlineWidth: 3 } })
-map.primitive.cylinder({ id: 'atlas-primitive-cylinder-b', position: at(0.010, 0, 160), style: { length: 320, topRadius: 72, bottomRadius: 72, color: '#c17bffbb', outline: true, outlineColor: '#f4ebff', outlineWidth: 2 } })
-caption('atlas-primitive-cylinder-tag', 'primitive.cylinder / topRadius · bottomRadius · length', 0, -0.017, '#e4dcff')`,
-  ),
-  primitive(
-    'polygon',
-    '创建 Primitive 多边形',
-    '用 Primitive 管线绘制有厚度的五边形能量场，覆盖该管线实际读取的 8 个 PolygonStyle 字段。',
-    'primitive.polygon 接收 PolygonCreateOptions 的 fill / fillColor / outline / outlineColor / outlineWidth / height / extrudedHeight / perPositionHeight 子集，对象 type 为 primitive:polygon。heightReference 在本管线中仅接受 none 或贴地分支，因此示例不把它当作通用入参展示。',
-    primitiveAddParams('polygon', ['fill', 'fillColor', 'outline', 'outlineColor', 'outlineWidth', 'height', 'extrudedHeight', 'perPositionHeight']),
-    ['Primitive 多边形支持的 8 个样式字段', '拉伸多边形', 'primitive:polygon 类型', '逐顶点高度开关'],
-    `const positions = [at(-0.017, -0.011), at(0.017, -0.011), at(0.022, 0.003), at(0.007, 0.016), at(-0.013, 0.012)]
-map.primitive.polygon({ id: 'atlas-primitive-polygon', positions, style: { fill: true, fillColor: '#6f66ff66', outline: true, outlineColor: '#e4e0ff', outlineWidth: 4, height: 15, extrudedHeight: 220, perPositionHeight: false } })
-map.primitive.polyline({ id: 'atlas-primitive-polygon-top', positions: positions.map((item) => [item[0], item[1], 223]), style: { width: 6, color: '#ffcf70' } })
-caption('atlas-primitive-polygon-tag', 'primitive.polygon / extrudedHeight 220', 0, -0.018, '#e4dcff')`,
-  ),
-  primitive(
-    'polyline',
-    '创建 Primitive 线',
-    '用 Primitive 管线绘制四折轨迹，覆盖宽度、颜色、贴地开关与距离显示。',
-    'primitive.polyline 接收 PolylineCreateOptions 的 width / color / clampToGround / distanceDisplayCondition 子集，对象 type 为 primitive:polyline。该管线不支持 depthFailMaterial 与 zIndex，SDK 会明确抛出 TypeError，所以这两个字段不在入参表中。',
-    primitiveAddParams('polyline', ['width', 'color', 'clampToGround', 'distanceDisplayCondition']),
-    ['Primitive 线支持的 4 个样式字段', '距离显示', 'primitive:polyline 类型', '不支持 depthFailMaterial / zIndex'],
-    `map.primitive.polyline({ id: 'atlas-primitive-line', positions: [at(-0.019, -0.011, 100), at(-0.007, 0.010, 260), at(0.006, -0.006, 130), at(0.020, 0.010, 200)], style: { width: 9, color: '#5ee8ff', clampToGround: false, distanceDisplayCondition: { near: 0, far: 30000 } } })
-for (let i = 0; i < 4; i += 1) map.primitive.point({ id: 'atlas-primitive-line-node-' + i, position: [at(-0.019, -0.011, 120), at(-0.007, 0.010, 280), at(0.006, -0.006, 150), at(0.020, 0.010, 220)][i], style: { pixelSize: 16, color: '#ffcf70', outlineColor: '#ffffff', outlineWidth: 2 } })
-caption('atlas-primitive-line-tag', 'primitive.polyline / width 9 · distanceDisplayCondition', 0, -0.017, '#d4f8ff')`,
-  ),
-  {
-    id: 'map.primitive.get',
-    signature: 'map.primitive.get(id, type?): EntityInfo | null',
-    title: '读取 Primitive',
-    summary: '按 id 与 primitive:box 类型读取图元，并验证不存在的 id 返回 null。',
-    description:
-      'primitive.get 与 entity.get 返回同样的描述模型，但类型守卫只接受 primitive:* 类型。示例创建 primitive.box，再以带类型和不带类型两种方式读取，检查 type、style.dimensions 与 layerId。',
-    returns: 'EntityInfo<BoxStyle> | null — 命中时返回克隆，否则 null。',
-    params: [
-      param('id', 'string', '要查询的图元 id。', true),
-      param('type', 'PrimitiveType', '可选的 primitive:* 类型收窄，例如 primitive:box。', false, '不限定类型'),
-    ],
-    scenarios: ['读取 primitive:box', '类型收窄 style', '返回描述模型', '不存在的 id 返回 null'],
-    code: withStage(`const id = map.primitive.box({ id: 'atlas-primitive-get-box', position: at(0, 0, 140), style: { dimensions: { length: 520, width: 380, height: 280 }, color: '#3d91ffbb', outline: true, outlineColor: '#defcff', outlineWidth: 3 } })
-const info = map.primitive.get(id, 'primitive:box')
-log('type=' + info.type + '，dimensions=' + JSON.stringify(info.style.dimensions))
-log('missing → ' + map.primitive.get('atlas-primitive-missing'))
-caption('atlas-primitive-get-tag', 'primitive.get → ' + info.type, 0, -0.014, '#d9eaff')`),
-  },
-  {
-    id: 'map.primitive.update',
-    signature: 'map.primitive.update(id, patch) / map.primitive.update(id, type, patch)',
-    title: '更新图元',
-    summary: '同时修改尺寸、位置、颜色与 meta，验证 primitive:box 类型重载和整体替换语义。',
-    description:
-      '创建 primitive.box 后，通过三参重载 map.primitive.update(id, "primitive:box", patch) 更新 position、完整 style、meta。style 会整体替换，因此新的 dimensions / outline / orientation 一次写全。',
-    returns: 'void。更新后可通过 primitive.get 读回。',
-    params: [
-      param('id', 'string', '图元 id。', true),
-      param('patchOrType', 'EntityUpdatePatch | PrimitiveType', '二参时是 patch；三参时是 primitive 类型。', true),
-      param('patch', 'EntityUpdatePatch', '更新补丁：style、position、positions、samples、meta。'),
-      param('patch.style', 'BoxStyle', '整体替换的样式；传哪个类型就写对应的 style。'),
-      param('patch.position', 'PositionInput', '新的坐标。'),
-      param('patch.meta', 'JsonValue', '新的业务元数据。'),
-    ],
-    scenarios: ['二参 patch', '三参 primitive:box 重载', '整体替换 style', '移动 position', '写入 meta'],
-    code: withStage(`const id = map.primitive.box({ id: 'atlas-primitive-update', position: at(-0.010, 0, 100), style: { dimensions: { length: 280, width: 280, height: 220 }, color: '#38baff99', outline: true, outlineColor: '#d9fbff', outlineWidth: 2 } })
-map.primitive.update(id, 'primitive:box', { position: at(0.006, 0, 190), style: { dimensions: { length: 640, width: 420, height: 360 }, color: '#bb72ffbb', outline: true, outlineColor: '#f4edff', outlineWidth: 4, orientation: { heading: 28, pitch: 0, roll: 0 } }, meta: { revision: 2 } })
-const info = map.primitive.get(id, 'primitive:box')
-log('更新后 height=' + info.position.height + '，length=' + info.style.dimensions.length + '，meta=' + JSON.stringify(info.meta))
-caption('atlas-primitive-update-tag', 'update(primitive:box) → 640 × 420 × 360', 0, -0.016, '#e1dcff')`),
-  },
-  {
-    id: 'map.primitive.remove',
-    signature: 'map.primitive.remove(id): void',
-    title: '删除图元',
-    summary: '删除一个 Primitive 图元而保留同层另一个图元，并用 has / get 验证。',
-    description:
-      'primitive.remove 与 entity.remove 共用注册表和 id 空间。示例创建两个图元，删除其中一个，检查 has 与 get，并确认同层另一个对象不受影响。',
-    returns: 'void。id 不存在时抛错。',
-    params: [param('id', 'string', '要删除的图元 id。', true)],
-    scenarios: ['删除指定 primitive', 'has 变 false', 'get 返回 null', '同层其他对象保留'],
-    code: withStage(`map.primitive.box({ id: 'atlas-primitive-keep', position: at(-0.010, 0, 120), style: { dimensions: { length: 360, width: 360, height: 220 }, color: '#5ee8ffbb', outline: true, outlineColor: '#e3fdff', outlineWidth: 2 } })
-map.primitive.cylinder({ id: 'atlas-primitive-drop', position: at(0.010, 0, 150), style: { length: 260, topRadius: 34, bottomRadius: 90, color: '#ff6ec7bb', outline: true, outlineColor: '#fff1fb', outlineWidth: 2 } })
-log('remove 前 has=' + map.primitive.get('atlas-primitive-drop').type)
-map.primitive.remove('atlas-primitive-drop')
-log('remove 后 has=' + map.entity.has('atlas-primitive-drop') + '，get=' + map.primitive.get('atlas-primitive-drop'))
-caption('atlas-primitive-remove-tag', 'primitive.remove → 另一个图元保留', 0, -0.015, '#ffc9e9')`),
-  },
-]
-
 const tilesetLoader = (action: string) => `const id = 'atlas-tileset'
 const ready = waitEvent('tileset:ready', (event) => event.id === id, 15000)
 map.tileset.add({ id, url: ${jsString(DEMO_CONFIG.tilesetUrl)}, layerId: map.layer.getMain(), selfVisible: true, meta: { atlas: true }, tilesetOptions: { maximumScreenSpaceError: 16 } })
@@ -194,28 +37,50 @@ await ready
 await sleep(350)
 ${action}`
 
+const TILESET_DEMO_STYLE = `{
+  color: {
+    conditions: [
+      ['\${Height} > 40', 'color("orange")'],
+      ['true', 'color("deepskyblue")'],
+    ],
+  },
+  show: '\${Height} > 0',
+}`
+
+const TILESET_DEMO_SHADER = `{
+  lightingModel: 'unlit',
+  uniforms: { u_color: { type: 'vec4', value: [0.2, 0.7, 0.95, 1] } },
+  fragmentShaderText: 'void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) { material.diffuse = u_color.rgb; }',
+}`
+
+const TILESET_DEMO_CLIPPING = `{
+  planes: [{ normal: { x: 0, y: 0, z: -1 }, distance: 40 }],
+  unionClippingRegions: true,
+  edgeColor: '#00e5ff',
+  edgeWidth: 2,
+}`
+
 export const TILESET_METHODS: MethodSeed[] = [
   {
     id: 'map.tileset.add',
     signature: 'map.tileset.add(options): string',
-    title: '加载 Tileset',
-    summary: '用 waitEvent 等本地 3D Tiles 就绪后再读回，覆盖全部创建选项。',
+    title: '加载 3D Tiles 瓦片',
+    summary: '用 waitEvent 等本地 3D Tiles 瓦片就绪后再读回，覆盖全部创建选项。',
     description:
       `先注册 tileset:ready 的等待，再调用 add 加载 config.js 的 tilesetUrl（当前 ${DEMO_CONFIG.tilesetUrl}）。url、id、layerId、selfVisible、meta、tilesetOptions 都在示例里给出；await 就绪后输出 get 读回的 id 与 type。`,
-    returns: 'string — tileset 对象 id，可用于 get / update / remove。',
+    returns: 'string — 3D Tiles 瓦片对象 id，可用于 get / update / remove。',
     params: TILESET_ADD_PARAMS,
     scenarios: ['本地 tileset.json', 'await tileset:ready', '自定义 id / layerId', 'meta 与 tilesetOptions'],
     code: tilesetLoader(`const info = map.tileset.get(id)
-log('tileset:ready → ' + info.id + '，type=' + info.type + '，meta=' + JSON.stringify(info.meta))
-map.entity.point({ id: 'atlas-tileset-beacon', position: [-75.6121, 40.0425, 280], style: { pixelSize: 22, color: '#ffcf70', outlineColor: '#ffffff', outlineWidth: 2, disableDepthTestDistance: 50000000 } })`),
+log('tileset:ready → ' + info.id + '，type=' + info.type + '，meta=' + JSON.stringify(info.meta))`),
   },
   {
     id: 'map.tileset.get',
     signature: 'map.tileset.get(id): EntityInfo | null',
-    title: '读取 Tileset',
-    summary: '加载本地瓦片后读取 Tileset 的描述模型与图层归属。',
+    title: '读取 3D Tiles 瓦片',
+    summary: '加载本地 3D Tiles 瓦片后读取描述模型与图层归属。',
     description:
-      'tileset.get(id) 返回 Tileset 的 EntityInfo；不存在或不是 tileset 时返回 null。示例加载后读取 style.url、layerId、selfVisible 与 meta。',
+      'tileset.get(id) 返回 3D Tiles 瓦片的 EntityInfo；不存在或不是 tileset 时返回 null。示例加载后读取 style.url、layerId、selfVisible 与 meta。',
     returns: 'EntityInfo | null — 命中时是克隆后的描述对象。',
     params: [param('id', 'string', 'tileset 对象 id。', true)],
     scenarios: ['读取已加载 tileset', '查看 url / layerId / meta', '不存在的 id 返回 null'],
@@ -226,7 +91,7 @@ log('missing → ' + map.tileset.get('atlas-missing-tileset'))`),
   {
     id: 'map.tileset.update',
     signature: 'map.tileset.update(id, patch): void',
-    title: '更新 Tileset',
+    title: '更新 3D Tiles 瓦片',
     summary: '更新 meta 与 tilesetOptions，验证 update 保留 url 与图层归属。',
     description:
       'tileset.update(id, patch) 支持 url、tilesetOptions、meta。示例在就绪后更新 meta 并设置 maximumScreenSpaceError，随后用 get 读回新的 meta；未传的 url、layerId 保持不变。',
@@ -237,6 +102,9 @@ log('missing → ' + map.tileset.get('atlas-missing-tileset'))`),
       param('patch.url', 'string', '新的 tileset.json URL；会触发重新加载。'),
       param('patch.tilesetOptions', 'Record<string, unknown>', '透传给 Cesium3DTileset 的选项；与原值合并。'),
       param('patch.meta', 'JsonValue', '新的业务元数据。'),
+      param('patch.tileStyle', 'TilesetStyle | null', '替换或清除 3D Tiles 样式；传 null 清除。'),
+      param('patch.customShader', 'TilesetCustomShader | null', '替换或清除 CustomShader；传 null 清除。'),
+      param('patch.clippingPlanes', 'TilesetClippingPlanes | null', '替换或清除裁剪平面；传 null 清除。'),
     ],
     scenarios: ['更新 meta', '更新 tilesetOptions', '保留 url', 'get 读回验证'],
     code: tilesetLoader(`map.tileset.update(id, { meta: { revision: 2 }, tilesetOptions: { maximumScreenSpaceError: 8 } })
@@ -246,8 +114,8 @@ log('update 后 meta=' + JSON.stringify(info.meta) + '，url 仍=' + info.style.
   {
     id: 'map.tileset.remove',
     signature: 'map.tileset.remove(id): void',
-    title: '移除 Tileset',
-    summary: '移除已加载的 tileset 并验证 get / has，之后仍可重新 add。',
+    title: '移除 3D Tiles 瓦片',
+    summary: '移除已加载的 3D Tiles 瓦片并验证 get / has，之后仍可重新 add。',
     description:
       '示例加载本地 tileset，读取一次 id，然后 remove；get 变为 null，has 变为 false。tileset 的 URL 再次 add 可重新创建，不受已删除对象影响。',
     returns: 'void。id 不存在时抛错。',
@@ -258,13 +126,161 @@ log('remove 后 get=' + map.tileset.get(id) + '，has=' + map.entity.has(id))
 const again = map.tileset.add({ id: 'atlas-tileset-again', url: ${jsString(DEMO_CONFIG.tilesetUrl)} })
 log('重新 add → ' + again + '，type=' + map.tileset.get(again).type)`),
   },
+  {
+    id: 'map.tileset.setStyle',
+    signature: 'map.tileset.setStyle(id, style): void',
+    title: '设置 3D Tiles 样式',
+    summary: '等待本地 3D Tiles 就绪后应用声明式样式，原地更新且不重新加载数据。',
+    description:
+      'setStyle(id, style) 接收 Cesium3DTileStyle 的纯 JSON，示例按 Height 属性给不同建筑着色并隐藏 Height 不大于 0 的要素。修改样式只触发 tileset:update，不会再次触发 tileset:ready，也不会重建原生 tileset。',
+    returns: 'void。样式非法、包含未知字段或与 customShader 冲突时抛错，原配置不变。',
+    params: [
+      param('id', 'string', 'tileset 对象 id。', true),
+      param('style', 'TilesetStyle | null', 'Cesium3DTileStyle JSON；传 null 清除样式。', true),
+      param('style.color', 'JsonValue', '颜色表达式或 conditions 条件数组。'),
+      param('style.show', 'JsonValue', '要素显隐表达式，结果转换为布尔值。'),
+    ],
+    scenarios: ['声明式颜色表达式', '条件着色', '原地更新', '不触发 ready'],
+    code: tilesetLoader(`const style = ${TILESET_DEMO_STYLE}
+map.tileset.setStyle(id, style)
+const saved = map.tileset.getStyle(id)
+log('setStyle → color=' + JSON.stringify(saved.color) + '，show=' + saved.show)`),
+  },
+  {
+    id: 'map.tileset.getStyle',
+    signature: 'map.tileset.getStyle(id): TilesetStyle | null',
+    title: '读取 3D Tiles 样式',
+    summary: '设置样式后读回克隆后的 JSON，验证 getStyle 与 setStyle 往返一致。',
+    description:
+      'getStyle(id) 从描述模型读取 tileStyle；尚未设置或已清除时返回 null。示例先 setStyle，再读回 color 与 show，返回值是纯 JSON。',
+    returns: 'TilesetStyle | null。',
+    params: [param('id', 'string', 'tileset 对象 id。', true)],
+    scenarios: ['读取已设置样式', '确认纯 JSON 往返', '未设置返回 null'],
+    code: tilesetLoader(`map.tileset.setStyle(id, ${TILESET_DEMO_STYLE})
+const style = map.tileset.getStyle(id)
+log('getStyle → ' + JSON.stringify(style))
+map.tileset.setStyle(id, null)
+log('清除后 → ' + map.tileset.getStyle(id))`),
+  },
+  {
+    id: 'map.tileset.setCustomShader',
+    signature: 'map.tileset.setCustomShader(id, shader): void',
+    title: '设置 CustomShader',
+    summary: '应用纯 JSON 描述的 GLSL CustomShader，通过 vec4 uniform 修改 model 材质颜色。',
+    description:
+      'setCustomShader(id, shader) 把 uniforms、lightingModel 与 GLSL 源码转换为 Cesium.CustomShader。示例使用 unlit 光照模型和 u_color，在 fragmentMain 中修改 material.diffuse。tileStyle 与 customShader 不能同时存在，需要先清除样式。',
+    returns: 'void。缺少 fragmentMain/vertexMain、uniform 形状错误或样式冲突时抛错。',
+    params: [
+      param('id', 'string', 'tileset 对象 id。', true),
+      param('shader', 'TilesetCustomShader | null', 'CustomShader JSON；传 null 清除。', true),
+      param('shader.lightingModel', "'unlit' | 'pbr'", '光照模型。'),
+      param('shader.uniforms', 'Record<string, TilesetShaderUniform>', 'uniform 名到 { type, value } 的映射。'),
+      param('shader.fragmentShaderText', 'string', '包含 void fragmentMain(...) 的 GLSL 片段。'),
+    ],
+    scenarios: ['纯 JSON CustomShader', 'vec4 uniform', 'unlit 材质', '原地更新不重载'],
+    code: tilesetLoader(`const shader = ${TILESET_DEMO_SHADER}
+map.tileset.setCustomShader(id, shader)
+log('setCustomShader → ' + JSON.stringify(map.tileset.getCustomShader(id).uniforms))`),
+  },
+  {
+    id: 'map.tileset.getCustomShader',
+    signature: 'map.tileset.getCustomShader(id): TilesetCustomShader | null',
+    title: '读取 CustomShader',
+    summary: '设置后读回 CustomShader 的 JSON 配置，验证 uniform 与 GLSL 已保存到描述模型。',
+    description:
+      'getCustomShader(id) 返回当前 CustomShader 的纯 JSON 配置；未设置或已清除时返回 null。示例读取 uniform、光照模型与 fragmentShaderText，并演示清除。',
+    returns: 'TilesetCustomShader | null。',
+    params: [param('id', 'string', 'tileset 对象 id。', true)],
+    scenarios: ['读取 uniforms', '读取 lightingModel', '清除返回 null'],
+    code: tilesetLoader(`map.tileset.setCustomShader(id, ${TILESET_DEMO_SHADER})
+const shader = map.tileset.getCustomShader(id)
+log('getCustomShader → lighting=' + shader.lightingModel + '，uniforms=' + Object.keys(shader.uniforms).join(','))
+map.tileset.setCustomShader(id, null)
+log('清除后 → ' + map.tileset.getCustomShader(id))`),
+  },
+  {
+    id: 'map.tileset.setClippingPlanes',
+    signature: 'map.tileset.setClippingPlanes(id, clippingPlanes): void',
+    title: '设置 3D Tiles 裁剪平面',
+    summary: '在 3D Tiles 裁剪坐标系中设置一个水平裁剪面，并显示裁剪边缘。',
+    description:
+      'setClippingPlanes(id, config) 接收 planes、edgeColor、edgeWidth 等 JSON。示例用 normal=(0,0,-1)、distance=40 裁掉局部坐标 z 大于 40 的部分。裁剪坐标系来自 tileset 根节点的 transform；不是经纬度。修改只触发 tileset:update，不触发 ready。',
+    returns: 'void。平面数组、法线、颜色或矩阵非法时抛错，原裁剪集合不变。',
+    params: [
+      param('id', 'string', 'tileset 对象 id。', true),
+      param('clippingPlanes', 'TilesetClippingPlanes | null', '裁剪平面集合；传 null 清除。', true),
+      param('clippingPlanes.planes', 'TilesetClippingPlane[]', '每个平面含 normal 与 distance。'),
+      param('clippingPlanes.edgeColor', 'string', '裁剪边缘颜色（CSS 颜色）。'),
+      param('clippingPlanes.edgeWidth', 'number', '裁剪边缘宽度（像素）。'),
+      param('clippingPlanes.unionClippingRegions', 'boolean', '多平面时是否任一平面外侧即裁剪。'),
+    ],
+    scenarios: ['局部坐标裁剪平面', '裁剪边缘', '原生属性读回', '原地更新不重载'],
+    code: tilesetLoader(`map.tileset.setClippingPlanes(id, ${TILESET_DEMO_CLIPPING})
+const saved = map.tileset.getClippingPlanes(id)
+log('setClippingPlanes → planes=' + saved.planes.length + '，edgeWidth=' + saved.edgeWidth)`),
+  },
+  {
+    id: 'map.tileset.getClippingPlanes',
+    signature: 'map.tileset.getClippingPlanes(id): TilesetClippingPlanes | null',
+    title: '读取裁剪平面',
+    summary: '设置水平裁剪面后读回归一化后的法线与距离，再清除裁剪。',
+    description:
+      'getClippingPlanes(id) 返回当前 JSON 配置；法线会归一化并按比例修正 distance，示例输入法线长度 2、distance 20，读取结果为法线长度 1、distance 10。',
+    returns: 'TilesetClippingPlanes | null。',
+    params: [param('id', 'string', 'tileset 对象 id。', true)],
+    scenarios: ['读回平面参数', '法线归一化', '清除返回 null'],
+    code: tilesetLoader(`map.tileset.setClippingPlanes(id, ${TILESET_DEMO_CLIPPING})
+const clipping = map.tileset.getClippingPlanes(id)
+log('getClippingPlanes → ' + JSON.stringify(clipping.planes[0]))
+map.tileset.setClippingPlanes(id, null)
+log('清除后 → ' + map.tileset.getClippingPlanes(id))`),
+  },
+  {
+    id: 'map.tileset.pick',
+    signature: 'map.tileset.pick(screen, options?): TilesetFeaturePickResult[]',
+    title: '拾取 3D Tiles 内容要素',
+    summary: '在真实建筑群画面上扫描像素，返回 tilesetId、featureId 与纯 JSON 属性快照。',
+    description:
+      'pick(screen, options?) 只返回 3D Tiles 内容要素，不包含 Entity 或数据源要素；统一拾取请用 mouseEvent.pick。示例遍历画布像素寻找真实命中，读取首条结果的 tilesetId、featureId、properties，并验证 tilesetId 过滤。',
+    returns: 'TilesetFeaturePickResult[] — 从前往后排列的只读 JSON 快照；无命中返回空数组。',
+    params: [
+      param('screen', '{ x: number; y: number }', '相对 Cesium 画布左上角的屏幕坐标（像素）。', true),
+      param('options.limit', 'number', 'drillPick 最大命中数，正整数，默认 10。'),
+      param('options.tilesetId', 'string', '只返回指定 3D Tiles 对象的要素。'),
+    ],
+    scenarios: ['真实 b3dm 要素拾取', 'featureId 与属性快照', 'tilesetId 过滤', '纯 JSON 结果'],
+    code: tilesetLoader(`await sleep(700)
+const primitives = map.getViewer().scene.primitives
+let nativeTileset
+for (let i = 0; i < primitives.length; i++) {
+  const candidate = primitives.get(i)
+  if (candidate && candidate.root && candidate.boundingSphere) nativeTileset = candidate
+}
+let hit
+let screen
+const center = nativeTileset ? map.utils.worldToScreen(nativeTileset.boundingSphere.center) : undefined
+const offsets = [[0, 0], [0, 20], [20, 0], [-20, 0], [0, -20], [0, 40], [40, 0], [-40, 0], [0, -40], [20, 20], [-20, 20], [20, -20], [-20, -20]]
+if (center) {
+  for (const [dx, dy] of offsets) {
+    const point = { x: center.x + dx, y: center.y + dy }
+    const picks = map.tileset.pick(point, { limit: 6, tilesetId: id })
+    if (picks.length > 0) {
+      hit = picks[0]
+      screen = point
+      break
+    }
+  }
+}
+if (hit) {
+  log('pick @' + screen.x + ',' + screen.y + ' → tilesetId=' + hit.tilesetId + '，featureId=' + hit.featureId)
+  log('properties=' + JSON.stringify(hit.properties))
+} else {
+  log('包围球中心附近未命中 3D Tiles 内容要素，请调整 tilesetUrl 与示例视角')
+}`),
+  },
 ]
 
-const dataSourceLoader = (action: string) => `${STAGE_FLOOR}
-
-${CAPTION_HELPER}
-
-const id = 'atlas-geojson'
+const dataSourceLoader = (action: string) => withStage(`const id = 'atlas-geojson'
 const ready = waitEvent('dataSource:ready', (event) => event.id === id, 15000)
 map.dataSource.add({
   id,
@@ -276,7 +292,7 @@ map.dataSource.add({
 })
 await ready
 ${action}
-map.camera.setView(targetView(ORIGIN.lng, ORIGIN.lat, 5600, -52))`
+`, 5600, -52)
 
 export const DATASOURCE_METHODS: MethodSeed[] = [
   {
@@ -301,7 +317,7 @@ export const DATASOURCE_METHODS: MethodSeed[] = [
     scenarios: ['内联 GeoJSON', 'await dataSource:ready', 'LoadOptions 透传', 'listFeatures 读回 4 个要素'],
     code: dataSourceLoader(`const features = map.dataSource.listFeatures(id)
 log('ready → ' + id + '，features=' + features.length + '：' + features.map((item) => item.name).join(' / '))
-caption('atlas-datasource-add-tag', 'dataSource.add → ' + features.length + ' features', 0, -0.019, '#d5f8ff')`),
+caption('atlas-datasource-add-tag', '数据源加载完成：' + features.length + ' 个要素', 0, -0.019, '#d5f8ff')`),
   },
   {
     id: 'map.dataSource.listFeatures',

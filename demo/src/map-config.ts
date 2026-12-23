@@ -13,7 +13,7 @@ import {
  * 地址只从 window.DEMO_CONFIG 读取，不在 TS 里保留第二份默认值。
  */
 
-export interface DemoTileConfig {
+interface DemoTileConfig {
   /** tms：TileMapService 目录；url：XYZ / URL 模板。 */
   type: 'tms' | 'url'
   url: string

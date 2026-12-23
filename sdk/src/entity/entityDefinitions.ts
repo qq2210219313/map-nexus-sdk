@@ -4,7 +4,6 @@ import type {
   EntityDescriptor,
   HeightReferenceInput,
   JsonValue,
-  LngLatHeight,
   ParticleUpdateCallback,
 } from '../types/public'
 import { toCartesian3 } from '../utils/coord'
@@ -26,6 +25,8 @@ export type RuntimeHandle =
       dispose: () => void
       setVisible?: (layerVisible: boolean, selfVisible: boolean) => void
       update?: (descriptor: EntityDescriptor) => void
+      /** @internal 仅为 tileset 运行时提供，用于原生能力与管理器桥接 */
+      getTileset?: () => Cesium.Cesium3DTileset | null
     }
 
 export interface ObjectTypeDefinition {
@@ -37,6 +38,8 @@ export interface ObjectTypeDefinition {
   readonly requiredStyleKeys: readonly string[]
   /** 是否进入场景同步导出（path/particleSystem/cluster 为 false） */
   readonly sync: boolean
+  /** 可选：针对该类型做语义归一化（如裁剪平面归一化），返回的 style 才是描述模型最终存储值 */
+  normalizeStyle?(style: Record<string, JsonValue>): Record<string, JsonValue>
   /** Entity 类型：把描述写入 Cesium Entity（供 RawDrawers 复用与导入前校验） */
   applyToEntity?(entity: Cesium.Entity, descriptor: EntityDescriptor): void
   /** 非 Entity 类型的描述校验（不访问 Viewer，供导入前校验） */
@@ -549,7 +552,7 @@ export const PLANE_STYLE_KEYS = [
   'orientation',
 ] as const
 
-export const PATH_STYLE_KEYS = [
+const PATH_STYLE_KEYS = [
   'width',
   'color',
   'leadTime',
@@ -559,7 +562,7 @@ export const PATH_STYLE_KEYS = [
   'interpolation',
 ] as const
 
-export const PARTICLE_SYSTEM_STYLE_KEYS = [
+const PARTICLE_SYSTEM_STYLE_KEYS = [
   'image',
   'startColor',
   'endColor',
@@ -1306,5 +1309,3 @@ export function validateDescriptorPosition(
     throw new TypeError(`${definition.type} 不接受 samples`)
   }
 }
-
-export type { LngLatHeight }

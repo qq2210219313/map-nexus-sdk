@@ -111,3 +111,43 @@ nexus/
 - **地图核心合并**：把原末尾的「地图核心」与首个「初始化地图」合并成第一项「地图核心」，下含 `createMap`（`createMap.init` 初始化向导）与 `map`（CesiumMap 门面）两个模块。分类顺序变为 4 个：地图核心 → 地图内容 → 场景与渲染 → 交互与底层。`DEFAULT_METHOD_ID` 仍是 `createMap.init`。
 - **内容对象改名**：`content` 分类标题从「内容对象」改为「地图内容」（id 仍为 `content`，不改目录 DOM 选择器）。
 - **同步调整**：`main.ts` 去掉旧的 `init` 分类图标与 `init` / `init:createMap` 的硬编码展开，改由默认方法自身的 `categoryId` / `moduleId` 展开；`index.html` 的静态分类占位文案与 RUN OUTPUT 提示同步改名。`smoke.mjs` / `check-init.mjs` 改为断言 4 大分类、首项地图核心含 `core:createMap` 与 `core:map`、`createMap.init` 仍为入口、内容分类标题为地图内容。
+
+## 10. 影像与地形封装扩展（2026-12-23）
+
+- **影像 Provider**：从 6 种扩到 11 种，新增 `bing` / `mapbox` / `mapboxStyle` / `tms` / `singleTile`。继续只接收纯 JSON 选项；ellipsoid、tilingScheme、tileDiscardPolicy 等非 JSON 对象与自定义 Provider 仍通过 `viewerOptions` / `getViewer()` 注入。
+- **影像显示参数**：把 `ImageryLayer` 的显示属性平铺进 `ImageryAddOptions`：`alpha`、`dayAlpha`、`nightAlpha`、`brightness`、`contrast`、`saturation`、`gamma`、`hue`、`splitDirection`、`cutoutRectangle`、`colorToAlpha`、`colorToAlphaThreshold`。不新增嵌套 `style`，避免与 WMTS 的 `style` 冲突；`hue` 按 SDK 的角度约定使用度（0–360），内部 `Math.toRadians` 写入 `layer.hue`；其余数值按 Cesium 语义。
+- **影像 update**：浅合并后按字段分类。patch 只含 `visible` / 显示参数时原地修改现有 `ImageryLayer`（不重建、不发 ready/error）；含 Provider 字段时重建 layer 并重新套用全部显示参数与 `visible`；`undefined` 清除字段并回落到 Cesium 默认值。`get()` 仍只回显显式设置过的字段。
+- **影像排序**：新增 `moveUp` / `moveDown`（对应 `imageryLayers.raise/lower`）与 `imagery:moveUp` / `imagery:moveDown` 事件；`imagery.list()` 改为按 Viewer `imageryLayers` 从下到上的真实渲染顺序返回受管层，`viewerOptions.baseLayer` 与通过 `getViewer()` 直接加入的层不在列表。
+- **地形 Provider**：新增 `3dtiles`（`url` 或正整数 `assetId` 二选一，分别走 `Cesium3DTilesTerrainProvider.fromUrl` / `fromIonAssetId`），`url` / `ion` 增加 `requestMetadata`。地形夸张字段沿用方案命名：`TerrainSetOptions` 增加 `terrainExaggeration`、`terrainExaggerationRelativeHeight`、`depthTestAgainstTerrain` 三个平铺字段；前两者内部映射到 Cesium 1.148 的 `Scene.verticalExaggeration` / `Scene.verticalExaggerationRelativeHeight`（该版本已改为场景级 API，不再使用旧的 Globe 地形夸张字段名）。
+- **地形 set / update**：`set` 为整体替换，未传的场景字段回落 Cesium 默认值（1 / 0 / false）；改成只含场景字段的 `update` 不重建 Provider，含 Provider 字段才 `set(merged)`。
+- **高程采样**：新增 `sampleHeight(position, options?)` / `sampleHeights(positions, options?)`，复用 `PositionInput`；不传 `options.level` 走 `sampleTerrainMostDetailed`，传非负整数走 `sampleTerrain(level)`；`ellipsoid` Provider 直接返回 0；无数据点为 `null`；缺少 `availability` 且未传 level 时抛出明确错误；采样不修改入参坐标与 `terrain.get()` 快照。
+- **边界**：影像 / 地形仍是地图级 Manager，不进入 `LayerManager` / `EntityRegistry` 与 `onChange` / `exportState`；不新增自定义 Provider 工厂与 GetFeatureInfo 结果 API。
+- **中文命名**：用户可见模块名统一为 `map.imagery` → **影像瓦片**、`map.tileset` → **3D Tiles 瓦片**；英文 API、模块 id 与类名保持不变。文档中不再把 `map.tileset` 简称为“瓦片”，避免和影像瓦片或业务图层混淆。
+- **验收**：`core-checks.mjs` 覆盖新 Provider 必填校验、显示字段写入 / 原地更新 / 重建保留 / `undefined` 回落、排序与 `list()` 顺序、`3dtiles` 校验、垂直夸张 / depthTest 写入且不重建、`ellipsoid` 高程采样与非法参数；Demo atlas 新增 `map.imagery.moveUp` / `moveDown` 与 `map.terrain.sampleHeight` / `sampleHeights` 示例并补齐入参表（方法总数 358）。
+
+## 11. 3D Tiles 样式、CustomShader、裁剪平面与要素拾取（2026-12-23）
+
+- **总体边界**：仍只有 `map.tileset` 一个管理器。`tileStyle` / `customShader` / `clippingPlanes` 作为可序列化视觉配置进入对象的描述模型 `style`，随 `onChange` / `exportState` / `importState` 同步；不引入 Cesium 对象、函数或独立于描述模型的隐藏状态。
+- **命名**：`TilesetAddOptions` / `TilesetUpdateOptions` 新增 `tileStyle`（而不是 `style`，避免与 `get(id).style` 冲突）、`customShader`、`clippingPlanes`；新增 `setStyle/getStyle`、`setCustomShader/getCustomShader`、`setClippingPlanes/getClippingPlanes`、`pick`。传 `null` 清除，专用方法为整份替换。
+- **源配置与视觉配置分离**：`url` / `tilesetOptions` 变化继续后台重载；仅视觉配置变化原地替换 Cesium 资源，只发 `tileset:update`，不重建 tileset、不触发 `ready`。重载完成后重新套用当前视觉配置，`ready` 前已生效。导入路径同样先校验视觉配置。
+- **样式**：`TilesetStyle` 为 `Cesium3DTileStyle` 声明式 JSON，白名单与 Cesium 1.148 支持的字段对齐；入口通过构造 `Cesium3DTileStyle` 预检表达式，拒绝未知字段和不可序列化值。不实现另一套样式表达式。
+- **CustomShader**：`TilesetCustomShader` 使用纯 JSON；枚举用 SDK 小驼峰值（`modifyMaterial` / `replaceMaterial`、`unlit` / `pbr`、`inherit` / `opaque` / `translucent`），uniforms 用显式 `{ type, value }` 并校验长度/整数/标识符，GLSL 必须包含 `vertexMain` / `fragmentMain`。至少一段 shader 文本；首版不含纹理 uniform 与逐帧 `setUniform` 接口。
+- **样式与 CustomShader 互斥**：Cesium 明确说明同时设置可能导致未定义行为，因此在 add/update/import 入口拒绝；可在一次 `update` 内把 `tileStyle` 设为 `null` 并设置 `customShader`，两个 setter 分步调用时需先清空另一个。
+- **裁剪平面**：`TilesetClippingPlanes` 与 Cesium `ClippingPlaneCollection` 对应；`normal` 可非单位长度，入口归一化并按同一长度比例修正 `distance`，保持平面方程不变；`modelMatrix` 为 16 个有限数字的列主序数组。坐标系是 3D Tiles 根节点的裁剪坐标系，不是经纬度。替换集合由 Cesium setter 管理旧集合，SDK 不重复销毁；CustomShader 在替换、移除、重载和销毁时显式释放。
+- **要素拾取**：`map.tileset.pick(screen, options?)` 直接对场景 drillPick，只返回受管且可见的 3D Tiles 内容要素；结果 `TilesetFeaturePickResult` 包含 `type: 'tileset:feature'`、合成 `id`、`tilesetId`、`layerId`、`featureId`、`properties` 纯 JSON 快照、`screen` / `mouse` / `world`。`map.mouseEvent.pick` 扩展为 `ObjectPickResult | TilesetFeaturePickResult`，按 `type` 区分；不返回原生 `Cesium3DTileFeature`。隐藏图层、自身隐藏、样式隐藏及 `feature.show=false` 的要素均过滤。
+- **更新与校验原子性**：视觉配置先完成校验及新 Cesium 资源创建，再替换当前对象；失败时保留旧描述和旧运行时。`id` 不存在时 setter/pick(tilesetId) 抛错，getter 返回 `null`。
+- **边界**：`PickResult` 从接口改为联合类型，依赖旧注解的调用方需按 `type !== 'tileset:feature'` 收窄；非 JSON 的样式函数、纹理 uniform 仍走 `getViewer()` 逃生通道。
+- **文档与示例**：`sdk/README.md` 增加完整 API 与约束说明；Demo atlas 的 `map.tileset` 从 4 条扩展到 11 条，并补齐 add/update 入参表（方法总数 365，364 条可运行示例 + 1 个初始化向导）。
+- **验收**：`core-checks.mjs` 新增真实 Cesium 示例 3D Tiles 验收，覆盖 add 样式/裁剪直接生效、样式与 CustomShader 原地更新、源重载保留视觉配置、互斥与失败回滚、uniform 与枚举映射、裁剪集合替换与释放、真实 b3dm 要素拾取及统一拾取、显隐/样式隐藏过滤、清理；同步步骤覆盖样式、CustomShader、裁剪平面跨端同步。`core.test.ts` 覆盖入口校验、归一化、互斥与 null；`typed-api.ts` 覆盖新增类型与联合类型收窄。
+
+## 12. 大气、雾、阴影与原生内置后处理（2026-12-23）
+
+- **总体边界**：不新增 `map.effects` / `map.environment` 总包。新增 `map.atmosphere`、`map.fog`、`map.shadow` 三个地图级管理器；`map.postProcess` 扩展原生内置配置，地形夸张继续使用现有 `map.terrain` 字段。全部仍属于地图级显示状态，不进入 `onChange` / `exportState` / `importState`，不改现有内容同步协议。
+- **通用语义**：`set` / `update` 按字段局部配置，未传字段保持当前值；`get` 每次读取 Cesium 当前有效对象并返回纯 JSON 深拷贝，不建立第二份配置真源。入口先整体校验再写入；大气与内置后处理在原生 setter 抛错时用先前快照回滚。未知字段、类型错误、非有限数字与明显越界值均抛出错误。新增事件模块 `atmosphere` / `fog` / `shadow`，事件为 `atmosphere:change` / `fog:change` / `shadow:change`；内置后处理发 `postProcess:change`，原有自定义 stage 的 `add/remove/update` 不变。
+- **大气**：`AtmosphereSetOptions` 分 `sky` / `ground` / `content` 三组，分别映射 `scene.skyAtmosphere`、`globe.atmosphere*`、`scene.atmosphere`，三组独立合并，互不覆盖同名参数。首版收录 `show`（仅 sky）/ `perFragment`（仅 sky）/ `lightIntensity` / `hueShift` / `saturationShift` / `brightnessShift`，content 另有 `dynamicLighting: 'none' | 'scene' | 'sun'`。`ground` 不重复暴露显示开关，仍由 `map.lighting.showGroundAtmosphere` 管理。色相偏移沿用 Cesium 的 0–1 归一化色轮语义，不是角度；Rayleigh/Mie 系数与尺度高度等高级散射参数暂不铺开，继续通过 `getViewer()` 调整。Viewer 以 `skyAtmosphere:false` 创建时没有原生 `scene.skyAtmosphere`：`get()` 把 sky 呈现为 `show:false` 并回显 Cesium 默认值；首次 set sky 时按需创建并默认保持 `show:false`，只有显式传 `show` 才决定是否显示。
+- **雾**：直接映射 `scene.fog` 的 `enabled` / `renderable` / `density` / `heightScalar` / `heightFalloff` / `maxHeight` / `visualDensityScalar` / `screenSpaceErrorFactor` / `minimumBrightness`。不提供 `fogColor`，因为 Cesium 雾色由大气与光照推导；不封装局部体积雾或贴地雾，这类需求留给后处理或自定义着色器。`density` / `screenSpaceErrorFactor` 同时影响瓦片剔除，`visualDensityScalar` 只影响视觉浓度。
+- **阴影**：`map.shadow` 只映射场景级 `scene.shadowMap` 的 `enabled` / `darkness` / `size` / `softShadows` / `normalOffset` / `fadingEnabled` / `maximumDistance`，不做自动质量降级、不改 `scene.light`。不自动修改内容对象阴影模式：Cesium 默认下 3D Tiles、Model 默认投影并接收，Globe 默认只接收，Entity 几何体与普通 Primitive 默认不投影。若后续要求 SDK 创建的几何体也投影，应单加对象级 `shadows` 样式字段（属于 style、进入同步），不能暗藏在 `map.shadow` 中批量改写内容。
+- **地形夸张**：保留既有 `terrainExaggeration` / `terrainExaggerationRelativeHeight` / `depthTestAgainstTerrain` 与现有 `set` 整体替换、`update` 局部替换语义，不新建 `map.exaggeration`。文档明确 `terrainExaggeration` 映射 Scene 级垂直夸张，会影响走 Cesium 垂直夸张管线的 Globe、Model、3D Tiles 等对象，不是只缩放地形瓦片。
+- **原生内置后处理**：新增 `PostProcessManager.setBuiltin` / `getBuiltin`，映射 `scene.postProcessStages.fxaa.enabled`、`bloom.enabled` 与 `uniforms`、`ambientOcclusion.enabled` 与 `uniforms`、`tonemapper`、`exposure`，以及 `scene.highDynamicRange`。内置效果是集合上的固定单例，不进入 `add/get/list/remove` 自定义 stage 列表。`hdr:true` 在当前上下文 `highDynamicRangeSupported=false` 时于写入前抛错；HDR 关闭时色调映射和曝光无视觉变化。枚举改成 SDK 小驼峰值（`pbrNeutral` / `aces` / `filmic` / `reinhard` / `modifiedReinhard`）。执行顺序由 Cesium 固定为 HBAO → Bloom → HDR 色调映射 → 自定义 stage → FXAA，不提供 `order` / `priority`；首版不附带自研暗角 / 胶片颗粒等滤镜预设。
+- **文档与示例**：`sdk/README.md` 增补入口、映射、限制与示例；Demo atlas 新增 `map.atmosphere` / `map.fog` / `map.shadow` 各 3 个方法以及 `map.postProcess.getBuiltin` / `setBuiltin`，总计 21 个模块、376 个方法条目（375 条可运行示例 + 1 个初始化向导）；初始化能力清单同步增加。
+- **验收**：`core.test.ts` 覆盖四套入口的对象形状、未知字段、类型、范围和嵌套校验；`typed-api.ts` 覆盖新方法、枚举与错误字段；`core-checks.mjs` 新增真实 Cesium 映射验收，覆盖三组大气读回、局部更新与原生 `getViewer()` 修改读回，雾 / 阴影字段和局部更新，内置后处理 stage 与 uniforms、HDR 支持分支、校验失败不改旧值、自定义列表隔离、四类事件以及不进入 `onChange`。原有地形夸张和同步验收继续通过。

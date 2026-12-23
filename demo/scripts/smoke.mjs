@@ -149,9 +149,9 @@ try {
   const bootState = await page.evaluate(() => window.demo.getState())
   if (bootState.methodCount < 100) throw new Error(`方法示例数量异常: ${bootState.methodCount}`)
   if (bootState.categoryCount !== 4) throw new Error(`一级分类数量不正确: ${bootState.categoryCount}`)
-  if (bootState.moduleCount !== 18) throw new Error(`二级模块数量不正确: ${bootState.moduleCount}`)
-  if (bootState.groupCount !== 17) throw new Error(`三级实体类型数量不正确: ${bootState.groupCount}`)
-  if (bootState.methodCount !== 112) throw new Error(`方法示例数量不正确: ${bootState.methodCount}`)
+  if (bootState.moduleCount !== 21) throw new Error(`二级模块数量不正确: ${bootState.moduleCount}`)
+  if (bootState.groupCount !== 34) throw new Error(`三级类型数量不正确（17 entity + 17 primitive）: ${bootState.groupCount}`)
+  if (bootState.methodCount !== 376) throw new Error(`方法示例数量不正确: ${bootState.methodCount}`)
   if (bootState.activeCategoryTitle !== '地图核心') {
     throw new Error(`默认初始化入口应归入地图核心分类: ${bootState.activeCategoryTitle}`)
   }
@@ -181,7 +181,7 @@ try {
   }
   if (initial.lastRunStatus !== 'ok') throw new Error(`点示例未执行成功: ${initial.lastRunMessage}`)
   if (initial.viewMode !== 'map') throw new Error(`点示例展示方式不正确: ${initial.viewMode}`)
-  if (initial.objectCount < 30) throw new Error(`point.add 视觉对象数量不足: ${initial.objectCount}`)
+  if (initial.objectCount < 20) throw new Error(`point.add 视觉对象数量不足: ${initial.objectCount}`)
   for (const key of [
     'pixelSize',
     'color',
@@ -478,7 +478,7 @@ try {
   await page.waitForFunction(
     () => {
       const state = window.demo?.getState?.()
-      return Boolean(state && state.lastRunStatus === 'idle' && state.code.includes('const orbital'))
+      return Boolean(state && state.lastRunStatus === 'idle' && state.code.includes('atlas-param-basic'))
     },
     undefined,
     { timeout: 10000 },
@@ -487,7 +487,7 @@ try {
   await page.waitForFunction(
     () => {
       const state = window.demo?.getState?.()
-      return Boolean(state && state.lastRunStatus === 'ok' && !state.running && state.objectCount > 30)
+      return Boolean(state && state.lastRunStatus === 'ok' && !state.running && state.objectCount >= 20)
     },
     undefined,
     { timeout: 30000 },
@@ -498,7 +498,52 @@ try {
   if (new Set(methodIds).size !== methodIds.length) throw new Error('方法 id 存在重复')
   const entityAddIds = methodIds.filter((id) => id.startsWith('map.entity.') && id.endsWith('.add'))
   if (entityAddIds.length !== 17) throw new Error(`实体类型 add 示例数量不正确: ${entityAddIds.length}`)
-  if (!methodIds.includes('map.primitive.point') || !methodIds.includes('map.raw.label')) {
+  const entityKeys = [
+    'point',
+    'polyline',
+    'polygon',
+    'billboard',
+    'label',
+    'model',
+    'box',
+    'cylinder',
+    'ellipse',
+    'ellipsoid',
+    'corridor',
+    'rectangle',
+    'wall',
+    'polylineVolume',
+    'plane',
+    'path',
+    'particleSystem',
+  ]
+  const entityActions = ['add', 'update', 'get', 'has', 'listByLayer', 'setSelfVisible', 'changeLayer', 'remove']
+  for (const key of entityKeys) {
+    for (const action of entityActions) {
+      if (!methodIds.includes(`map.entity.${key}.${action}`)) {
+        throw new Error(`实体通用方法缺失: map.entity.${key}.${action}`)
+      }
+    }
+  }
+  if (!methodIds.includes('map.entity.particleSystem.setParticleUpdateCallback')) {
+    throw new Error('particleSystem 的 setParticleUpdateCallback 示例缺失')
+  }
+  const primitiveAddIds = methodIds.filter((id) => id.startsWith('map.primitive.') && id.endsWith('.add'))
+  if (primitiveAddIds.length !== 17) throw new Error(`Primitive 类型 add 示例数量不正确: ${primitiveAddIds.length}`)
+  for (const key of entityKeys) {
+    for (const action of entityActions) {
+      if (!methodIds.includes(`map.primitive.${key}.${action}`)) {
+        throw new Error(`Primitive 通用方法缺失: map.primitive.${key}.${action}`)
+      }
+    }
+  }
+  if (!methodIds.includes('map.primitive.particleSystem.setParticleUpdateCallback')) {
+    throw new Error('primitive particleSystem 的 setParticleUpdateCallback 示例缺失')
+  }
+  if (methodIds.includes('map.primitive.point') || methodIds.includes('map.primitive.get')) {
+    throw new Error('旧的扁平 primitive 方法 id 仍存在')
+  }
+  if (!methodIds.includes('map.raw.label')) {
     throw new Error('扁平模块的叶子方法缺失')
   }
   if (!methodIds.includes('createMap.init')) throw new Error('初始化地图入口缺失')

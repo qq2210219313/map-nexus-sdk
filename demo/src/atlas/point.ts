@@ -1,4 +1,4 @@
-import { CAPTION_HELPER, STAGE_FLOOR, param, withNeonStage, withStage } from './core'
+import { param, withStage } from './core'
 import type { MethodSeed, ParamDoc } from './types'
 
 const POINT_STYLE_PARAMS: ParamDoc[] = [
@@ -34,9 +34,9 @@ const POINT_ADD: MethodSeed = {
   id: 'map.entity.point.add',
   signature: 'map.entity.point(options): string',
   title: '创建点',
-  summary: '一个示例看全 PointStyle 的 8 个字段，以及位置、图层、显隐、元数据的全部创建入口。',
+  summary: '用 10 个不同参数的点配合中文标签，看全 PointStyle 的 8 个字段与全部创建入口。',
   description:
-    '示例在 ORIGIN 上方布置 36 枚轨道信标、三层能量环与 4 组参数对照点。PointStyle 的 pixelSize / color / outlineColor / outlineWidth / heightReference / disableDepthTestDistance / scaleByDistance / distanceDisplayCondition 全部出现；另有数组与对象两种 position、layerId、selfVisible、meta 的写法。下方参数表列出嵌套字段、类型、必填性与默认值。',
+    '示例只在 ORIGIN 上方绘制 10 个不同参数的点，不再叠加背景底板、装饰折线或后处理；每个点旁边的中文标签说明它突出的参数：像素大小、颜色透明度、描边宽度、距离缩放、距离显示区间、贴地与相对地面、关闭深度测试以及隐藏。PointStyle 的 pixelSize / color / outlineColor / outlineWidth / heightReference / disableDepthTestDistance / scaleByDistance / distanceDisplayCondition 全部出现；另有数组与对象两种 position、layerId、selfVisible、meta 的写法。下方参数表列出嵌套字段、类型、必填性与默认值。',
   returns: 'string — 新点的唯一 id。若同时传入 id，可用 map.entity.get(id) 立即读回归一化后的 descriptor。',
   params: [
     param('options', 'PointCreateOptions', '创建点所需的完整配置对象。', true),
@@ -49,137 +49,64 @@ const POINT_ADD: MethodSeed = {
     param('options.meta', 'JsonValue', '任意可 JSON 序列化的业务元数据；会随 get / exportState 返回。', false, 'undefined'),
   ],
   scenarios: [
-    '仅传 position',
+    '基础点样式',
     'PointStyle 全字段',
-    '像素 / 颜色 / 描边',
-    'position 两种写法',
+    '像素尺寸 / 颜色 / 描边',
+    'position 数组与对象',
     'layerId / selfVisible / meta',
     'heightReference 三种',
     'scaleByDistance',
     'distanceDisplayCondition',
     'disableDepthTestDistance',
   ],
-  code: withNeonStage(`
-/* 01 · 三层能量轨道：36 枚轨道信标 + 三条光环 */
-const orbital = (id, radius, color, count) => {
-  const positions = []
-  for (let i = 0; i <= count; i += 1) {
-    const angle = (Math.PI * 2 * i) / count
-    positions.push(at(Math.cos(angle) * radius, Math.sin(angle) * radius * 0.9, 28))
-  }
-  return map.entity.polyline({
-    id,
-    positions,
-    style: { width: 4, color, zIndex: 10, distanceDisplayCondition: { near: 0, far: 30000 } },
-  })
-}
-
-orbital('atlas-orbit-outer', 0.019, '#2d83b9', 64)
-orbital('atlas-orbit-middle', 0.014, '#7c60ce', 48)
-orbital('atlas-orbit-inner', 0.0085, '#cf9b46', 32)
-
-for (let i = 0; i < 36; i += 1) {
-  const angle = (Math.PI * 2 * i) / 36
-  const warm = i % 3 === 0
-  map.entity.point({
-    id: 'atlas-orbit-star-' + i,
-    position: at(Math.cos(angle) * 0.019, Math.sin(angle) * 0.019 * 0.9, 24 + (i % 6) * 24),
-    style: {
-      pixelSize: 6 + (i % 4) * 3,
-      color: warm ? '#ffcf70' : i % 2 ? '#5ee8ff' : '#a78bfa',
-      outlineColor: '#f4feff',
-      outlineWidth: 1,
-      disableDepthTestDistance: 40000,
-    },
-    meta: { orbit: i },
-  })
-}
-
-/* 02 · 中心光柱与十字射线 */
-for (let i = 0; i < 12; i += 1) {
-  const angle = (Math.PI * 2 * i) / 12
-  map.entity.polyline({
-    id: 'atlas-ray-' + i,
-    positions: [
-      at(Math.cos(angle) * 0.004, Math.sin(angle) * 0.004 * 0.9, 34),
-      at(Math.cos(angle) * 0.025, Math.sin(angle) * 0.025 * 0.9, 34),
-    ],
-    style: { width: 2, color: i % 3 === 0 ? '#ffcf70' : '#376e9c', zIndex: 4 },
-  })
-}
-map.entity.cylinder({
-  id: 'atlas-core',
-  position: at(0, 0, 220),
-  style: { length: 420, topRadius: 18, bottomRadius: 72, color: '#d06dffcc', outline: true, outlineColor: '#fff1ff', outlineWidth: 3 },
-})
-map.entity.point({ id: 'atlas-core-star', position: at(0, 0, 470), style: { pixelSize: 34, color: '#efffff', outlineColor: '#5ee8ff', outlineWidth: 4, disableDepthTestDistance: 50000000 } })
-
-/* 03 · 四组参数对照：每个点都同时写入全部关键字段 */
-const satellite = (id, dx, dy, colorValue, extraStyle, meta) =>
+  code: withStage(`
+const addPoint = (id, dx, dy, note, style, extra = {}) => {
   map.entity.point({
     id,
     layerId: map.layer.getMain(),
-    selfVisible: true,
     position: { lng: ORIGIN.lng + dx, lat: ORIGIN.lat + dy, height: 70 },
     style: {
       pixelSize: 24,
-      color: colorValue,
+      color: '#5ee8ff',
       outlineColor: '#ffffff',
       outlineWidth: 3,
       heightReference: 'none',
-      disableDepthTestDistance: 50000000,
-      ...extraStyle,
+      ...style,
     },
-    meta,
+    selfVisible: true,
+    meta: { case: id },
+    ...extra,
   })
+  caption(id + '-label', note, dx, dy - 0.0065, '#d8f8ff')
+}
 
-satellite('atlas-param-alpha', -0.0105, 0.0045, '#ff6ec7aa', { pixelSize: 28, outlineWidth: 2 }, { case: 'alpha' })
-satellite(
-  'atlas-param-scale',
-  -0.0105,
-  -0.0045,
-  '#a78bfa',
-  { scaleByDistance: { near: 1800, nearValue: 1.8, far: 8000, farValue: 0.55 } },
-  { case: 'scaleByDistance' },
-)
-satellite(
-  'atlas-param-ddc',
-  0.0105,
-  -0.0045,
-  '#ffcf70',
-  { distanceDisplayCondition: { near: 0, far: 30000 } },
-  { case: 'distanceDisplayCondition' },
-)
-satellite(
-  'atlas-param-relative',
-  0.0105,
-  0.0045,
-  '#5df2b3',
-  { heightReference: 'relativeToGround', disableDepthTestDistance: 50000000 },
-  { case: 'relativeToGround' },
-)
-map.entity.point({
-  id: 'atlas-param-clamp',
-  layerId: map.layer.getMain(),
-  position: at(0, 0.0004, 360),
-  selfVisible: true,
-  style: { pixelSize: 20, color: '#ffffff', outlineColor: '#0a1b2e', outlineWidth: 3, heightReference: 'clampToGround' },
-  meta: { case: 'clampToGround' },
-})
+/* 每个点只突出一个参数，两行中文标签说明差异 */
+addPoint('atlas-param-basic', -0.020, 0.030, '基础样式\\npixelSize 24', {}, { position: at(-0.020, 0.030, 70) })
+addPoint('atlas-param-alpha', 0, 0.030, '半透明填充\\ncolor #ff6ec7aa', { pixelSize: 36, color: '#ff6ec7aa' })
+addPoint('atlas-param-size', 0.020, 0.030, '大像素\\npixelSize 52', { pixelSize: 52, color: '#5df2b3' })
 
-/* 04 · 可读日志：把参数与读回结果写入 RUN OUTPUT */
-log('已创建点：' + map.entity.listByLayer(map.layer.getMain()).filter((item) => item.type === 'entity:point').length + ' 个')
-log('PointStyle 字段：' + Object.keys(map.entity.get('atlas-param-alpha').style).join(' / '))
-log('meta 可读回：' + JSON.stringify(map.entity.get('atlas-param-ddc').meta))`),
+addPoint('atlas-param-outline', -0.020, 0.012, '粗描边\\noutlineWidth 7', { color: '#7b61ff', outlineColor: '#ffcf70', outlineWidth: 7 })
+addPoint('atlas-param-scale', 0, 0.012, '距离缩放\\nscaleByDistance', { scaleByDistance: { near: 1800, nearValue: 1.8, far: 8000, farValue: 0.55 } })
+addPoint('atlas-param-ddc', 0.020, 0.012, '距离显示\\n0–30000 米', { distanceDisplayCondition: { near: 0, far: 30000 } })
+
+addPoint('atlas-param-clamp', -0.020, -0.006, '贴地\\nclampToGround', { color: '#ffcf70', heightReference: 'clampToGround' })
+addPoint('atlas-param-relative', 0, -0.006, '相对地面\\nrelativeToGround', { color: '#5df2b3', heightReference: 'relativeToGround' })
+addPoint('atlas-param-depth', 0.020, -0.006, '关闭深度测试\\n50000000', { color: '#ff6ec7', pixelSize: 34, disableDepthTestDistance: 50000000 })
+
+addPoint('atlas-param-hidden', 0, -0.016, '已隐藏\\nselfVisible false', { pixelSize: 34 }, { selfVisible: false })
+
+log('已创建点：' + map.entity.listByLayer(map.layer.getMain()).filter((item) => item.type === 'entity:point').length + ' 个（含 1 个隐藏点）')
+log('PointStyle 字段：' + Object.keys(map.entity.get('atlas-param-basic').style).join(' / '))
+log('meta 可读回：' + JSON.stringify(map.entity.get('atlas-param-scale').meta))`, 6000, -52),
 }
 
 const UPDATE: MethodSeed = {
   id: 'map.entity.point.update',
   signature: 'map.entity.update(id, patch) / map.entity.update(id, type, patch)',
   title: '更新点',
-  summary: '验证位置、meta 与 PointStyle 整体替换，以及带 entity:point 类型的重载。',
+  summary: '同屏 5 个点演示 5 种更新：只移位置、类型重载换样式 + meta、只换样式、只写 meta、再次更新并观察旧字段回默认。',
   description:
-    '创建 3 个点后分别演示：update(id, patch) 更新 position；update(id, "entity:point", patch) 用类型重载整体替换 style 并写入 meta。注意 style 是整块替换：没有出现在新 style 里的旧字段会回到默认值。id / type / layerId 不在 patch 内，不能通过 update 更改。',
+    '一次创建 5 个不同颜色的点，再分别演示：① update(id, patch) 只更新 position；② update(id, "entity:point", patch) 类型重载整体替换 style、position 并写入 meta；③ 只换 style；④ 只写 meta（外观不变）；⑤ 再次用类型重载替换成 50px 金色，观察未写的 outlineColor / outlineWidth 回默认。注意 style 是整块替换，id / type / layerId 不在 patch 内，不能通过 update 更改。',
   returns: 'void。更新成功后可立即 get 读回，事件总线会发出 entity:update。',
   params: [
     param('id', 'string', '要更新的对象 id。', true),
@@ -191,83 +118,115 @@ const UPDATE: MethodSeed = {
     param('patch.samples', 'TimePositionSampleInput[]', 'path 的轨迹采样补丁；点类型不使用。'),
     param('patch.meta', 'JsonValue', '替换业务元数据；传 null 可清空。'),
   ],
-  scenarios: ['只更新 position', '整块替换 style', '带 entity:point 的类型重载', '写入 meta', '读回验证', '旧样式字段回默认'],
+  scenarios: ['只更新 position', '整块替换 style', '带 entity:point 的类型重载', '只写 meta', '读回验证', '旧样式字段回默认', '连续再次更新'],
   code: withStage(`const base = (id, dx, color, size) =>
   map.entity.point({ id, position: at(dx, 0, 40), style: { pixelSize: size, color, outlineColor: '#ffffff', outlineWidth: 2 } })
 
-base('atlas-update-a', -0.013, '#5ee8ff', 18)
-base('atlas-update-b', 0, '#a78bfa', 18)
-base('atlas-update-c', 0.013, '#ffcf70', 18)
+const a = 'atlas-update-a'
+const b = 'atlas-update-b'
+const c = 'atlas-update-c'
+const d = 'atlas-update-d'
+const e = 'atlas-update-e'
+
+base(a, -0.024, '#5ee8ff', 18)
+base(b, -0.012, '#a78bfa', 18)
+base(c, 0, '#ffcf70', 18)
+base(d, 0.012, '#5df2b3', 18)
+base(e, 0.024, '#ff6ec7', 18)
+
+caption(a + '-label', '① 只更新 position\\n→ 上移', -0.024, -0.005, '#c9f7ff')
+caption(b + '-label', '② 类型重载\\nstyle + meta', -0.012, -0.005, '#ffc9e9')
+caption(c + '-label', '③ 只更新 style\\n32px 青绿', 0, -0.005, '#ffe2a6')
+caption(d + '-label', '④ 只写 meta\\n外观不变', 0.012, -0.005, '#c9fff0')
+caption(e + '-label', '⑤ 再次更新\\n50px 金 · 描边默认', 0.024, -0.005, '#ffd3ef')
 
 // ① 二参：只移动位置，样式保持
-map.entity.update('atlas-update-a', { position: at(-0.010, 0.007, 220) })
+map.entity.update(a, { position: at(-0.024, 0.010, 240) })
 
 // ② 三参：类型重载；style 整块替换并追加 meta
-map.entity.update('atlas-update-b', 'entity:point', {
-  position: at(0, -0.004, 120),
+map.entity.update(b, 'entity:point', {
+  position: at(-0.012, 0.008, 160),
   style: { pixelSize: 42, color: '#ff6ec7', outlineColor: '#fff3fc', outlineWidth: 4 },
   meta: { revision: 2, changed: 'style + position + meta' },
 })
 
-// ③ 再写一次样式，展示新 patch 又可以覆盖旧 patch
-map.entity.update('atlas-update-c', { style: { pixelSize: 32, color: '#5df2b3', outlineColor: '#ffffff', outlineWidth: 3 } })
+// ③ 只写 style：新 patch 覆盖旧样式（其余字段按默认行为）
+map.entity.update(c, { style: { pixelSize: 32, color: '#5df2b3', outlineColor: '#ffffff', outlineWidth: 3 } })
 
-const b = map.entity.get('atlas-update-b', 'entity:point')
-log('update 后 pixelSize=' + b.style.pixelSize + '，height=' + b.position.height)
-log('meta=' + JSON.stringify(b.meta) + '；旧字段 outlineWidth 已按新样式替换')
-caption('atlas-update-a-tag', 'position → 220m', -0.010, 0.011, '#c9f7ff')
-caption('atlas-update-b-tag', 'type overload · style 42px', 0, -0.010, '#ffc9e9', 250)
-caption('atlas-update-c-tag', 'style 32px', 0.013, 0.006, '#b8ffe6')`),
+// ④ 只写 meta：外观不变，仍可读回
+map.entity.update(d, { meta: { revision: 1, changed: 'meta only' } })
+
+// ⑤ 再次用类型重载：50px 金色，未写的 outlineColor / outlineWidth 回默认
+map.entity.update(e, 'entity:point', { style: { pixelSize: 50, color: '#ffcf70' } })
+
+const bInfo = map.entity.get(b, 'entity:point')
+log('update 后 pixelSize=' + bInfo.style.pixelSize + '，height=' + bInfo.position.height)
+log('meta(b)=' + JSON.stringify(bInfo.meta) + '；meta(d)=' + JSON.stringify(map.entity.get(d).meta))
+log('e 未写 outlineWidth → ' + map.entity.get(e).style.outlineWidth)
+caption('atlas-update-note', 'style 整块替换：未出现在新 style 里的旧字段回默认', 0, -0.026, '#ffe7b0')`),
 }
 
 const GET: MethodSeed = {
   id: 'map.entity.point.get',
   signature: 'map.entity.get(id, type?): EntityInfo | null',
   title: '读取点',
-  summary: '分别用无类型与 entity:point 重载读取点，并检查不存在的 id 返回 null。',
+  summary: '同屏 3 个不同样式的点，分别用无类型与 entity:point 重载读取，并检查不存在的 id 返回 null。',
   description:
-    'get 返回描述模型而不是 Cesium 原生对象：包含 id、type、layerId、position、style、selfVisible、meta。传入 entity:point 可把 style 类型收窄为 PointStyle；不存在的 id 返回 null 而不是抛错。',
+    '先绘制 3 个大小与颜色不同的点，再分别用 get(id) 与 get(id, "entity:point") 读回其中一个并打日志。get 返回描述模型而不是 Cesium 原生对象：包含 id、type、layerId、position、style、selfVisible、meta。传入 entity:point 可把 style 类型收窄为 PointStyle；不存在的 id 返回 null 而不是抛错。',
   returns: 'EntityInfo<PointStyle> | null — 命中时返回克隆后的描述对象，否则为 null。',
   params: [
     param('id', 'string', '要查询的对象 id。', true),
     param('type', 'EntityType', '可选的类型收窄；传 entity:point 时返回值的 style 被推断为 PointStyle。', false, '不限定类型'),
   ],
-  scenarios: ['按 id 读取', '带 entity:point 类型推断', '返回描述模型而非 Cesium 对象', '不存在的 id 返回 null'],
-  code: withStage(`const id = map.entity.point({
-  id: 'atlas-get-point',
-  position: at(0, 0, 160),
-  style: { pixelSize: 30, color: '#5ee8ff', outlineColor: '#ffffff', outlineWidth: 3 },
-  meta: { source: 'method-atlas' },
+  scenarios: ['按 id 读取', '带 entity:point 类型推断', '返回描述模型而非 Cesium 对象', '不存在的 id 返回 null', '3 种样式同屏对照'],
+  code: withStage(`const a = map.entity.point({
+  id: 'atlas-get-point-a',
+  position: at(-0.016, 0.004, 120),
+  style: { pixelSize: 24, color: '#5ee8ff', outlineColor: '#ffffff', outlineWidth: 2 },
+  meta: { source: 'method-atlas', index: 1 },
+})
+const b = map.entity.point({
+  id: 'atlas-get-point-b',
+  position: at(0, 0.004, 160),
+  style: { pixelSize: 38, color: '#ffcf70', outlineColor: '#fff3d0', outlineWidth: 4 },
+  meta: { source: 'method-atlas', index: 2 },
+})
+const c = map.entity.point({
+  id: 'atlas-get-point-c',
+  position: at(0.016, 0.004, 120),
+  style: { pixelSize: 26, color: '#a78bfa', outlineColor: '#ffffff', outlineWidth: 2 },
+  meta: { source: 'method-atlas', index: 3 },
 })
 
-const anyInfo = map.entity.get(id)
-const pointInfo = map.entity.get(id, 'entity:point')
+const anyInfo = map.entity.get(a)
+const pointInfo = map.entity.get(b, 'entity:point')
 const missing = map.entity.get('atlas-does-not-exist')
 
 log('id=' + anyInfo.id + '，type=' + pointInfo.type + '，height=' + pointInfo.position.height)
 log('layerId=' + pointInfo.layerId + '，meta=' + JSON.stringify(pointInfo.meta))
-log('不存在的 id → ' + missing)
-caption('atlas-get-tag', 'get(entity:point) → ' + pointInfo.type, 0, -0.012, '#d5f8ff')`),
+log('c 的 pixelSize=' + map.entity.get(c).style.pixelSize + '，不存在的 id → ' + missing)
+caption('atlas-get-tag', '3 个不同样式的点：get 返回描述模型（克隆），不存在的 id 为 null', 0, -0.012, '#d5f8ff')`),
 }
 
 const HAS: MethodSeed = {
   id: 'map.entity.point.has',
   signature: 'map.entity.has(id): boolean',
   title: '判断点是否存在',
-  summary: '验证存在、删除后、从未创建三种状态，且 has 不会像 get 一样返回对象。',
+  summary: '同屏 3 个不同颜色的点，验证存在、删除中间一个后、从未创建三种状态，且 has 不会像 get 一样返回对象。',
   description:
     'has 是 O(1) 的存在性判断。示例创建两个点，先断言两者都为 true；删除其中一个后再读取 has，确认变成 false。它适用于幂等删除、避免重复创建或事件回放前的保护。',
   returns: 'boolean — 注册表中存在该 id 时为 true，否则为 false。',
   params: [param('id', 'string', '待检查的对象 id。', true)],
-  scenarios: ['创建后为 true', 'remove 后为 false', '从未创建的 id 为 false', '跨类型共享 id 空间'],
-  code: withStage(`map.entity.point({ id: 'atlas-has-keep', position: at(-0.009, 0, 80), style: { pixelSize: 24, color: '#5ee8ff' } })
-map.entity.point({ id: 'atlas-has-drop', position: at(0.009, 0, 80), style: { pixelSize: 24, color: '#ff6ec7' } })
+  scenarios: ['创建后为 true', 'remove 后为 false', '从未创建的 id 为 false', '跨类型共享 id 空间', '删除不影响其余对照点'],
+  code: withStage(`map.entity.point({ id: 'atlas-has-keep-1', position: at(-0.015, 0, 80), style: { pixelSize: 30, color: '#5ee8ff', outlineColor: '#ffffff', outlineWidth: 2 } })
+map.entity.point({ id: 'atlas-has-drop', position: at(0, 0, 80), style: { pixelSize: 30, color: '#ff6ec7', outlineColor: '#ffffff', outlineWidth: 2 } })
+map.entity.point({ id: 'atlas-has-keep-2', position: at(0.015, 0, 80), style: { pixelSize: 30, color: '#ffcf70', outlineColor: '#ffffff', outlineWidth: 2 } })
 
-log('创建后 has(keep)=' + map.entity.has('atlas-has-keep') + '，has(drop)=' + map.entity.has('atlas-has-drop'))
+log('创建后 has(keep-1)=' + map.entity.has('atlas-has-keep-1') + '，has(drop)=' + map.entity.has('atlas-has-drop') + '，has(keep-2)=' + map.entity.has('atlas-has-keep-2'))
 map.entity.remove('atlas-has-drop')
-log('remove 后 has(drop)=' + map.entity.has('atlas-has-drop'))
+log('remove 后 has(drop)=' + map.entity.has('atlas-has-drop') + '，两侧对照仍为 true')
 log('从未创建的 has(unknown)=' + map.entity.has('atlas-never-created'))
-caption('atlas-has-tag', 'has(drop) → false', 0.005, -0.010, '#ffc9e9')`),
+caption('atlas-has-tag', '删除中间的点：has 返回 false，左右两个不同颜色的点仍为 true', 0, -0.010, '#ffc9e9')`),
 }
 
 const LIST_BY_LAYER: MethodSeed = {
@@ -293,31 +252,34 @@ const allInMain = map.entity.listByLayer(main)
 const pointsInMain = allInMain.filter((item) => item.type === 'entity:point')
 log('主图层对象 ' + allInMain.length + ' 个，其中点 ' + pointsInMain.length + ' 个：' + pointsInMain.map((item) => item.id).join(' / '))
 log('附加图层的点：' + map.entity.listByLayer(extra).filter((item) => item.type === 'entity:point').length + ' 个')
-caption('atlas-list-tag', 'listByLayer(extra) → 2 个点', 0, -0.014, '#d5f8ff')`),
+caption('atlas-list-tag', '附加图层 listByLayer：2 个点', 0, -0.014, '#d5f8ff')`),
 }
 
 const SET_SELF_VISIBLE: MethodSeed = {
   id: 'map.entity.point.setSelfVisible',
   signature: 'map.entity.setSelfVisible(id, visible): void',
   title: '切换点自身显隐',
-  summary: '只隐藏一个点，不改变同图层其他点，也不改写图层的 visible 状态。',
+  summary: '同屏 5 个不同颜色的点，只隐藏第 2、4 个，不改变同图层其他点，也不改写图层的 visible 状态。',
   description:
-    '同一图层放 3 个点。两枚保持可见，中间一枚调用 setSelfVisible(id, false)，再读回 selfVisible 验证。与 layer.hide 不同，这里不会关闭整个图层；图层的 list 与 isVisible 仍保持 true。',
+    '同一图层放 5 个不同颜色的点。第 2、4 个调用 setSelfVisible(id, false) 隐藏，其余 3 个保持可见，再读回 selfVisible 验证。与 layer.hide 不同，这里不会关闭整个图层；图层的 visible 与对象数量都保持不变。',
   returns: 'void。只改变 selfVisible 与运行时展示，事件为 entity:visibilityChange。',
   params: [
     param('id', 'string', '要切换显隐的对象 id。', true),
     param('visible', 'boolean', 'true 显示、false 隐藏；必须为布尔值。', true),
   ],
-  scenarios: ['隐藏单个点', '其他同层点不受影响', '图层 visible 保持 true', 'selfVisible 读回'],
-  code: withStage(`for (let i = 0; i < 3; i += 1) {
-  map.entity.point({ id: 'atlas-visible-' + i, position: at((i - 1) * 0.010, 0, 80), style: { pixelSize: 30, color: ['#5ee8ff', '#ff6ec7', '#ffcf70'][i], outlineColor: '#ffffff', outlineWidth: 2 } })
+  scenarios: ['隐藏 2 个点', '其余 3 个同层点不受影响', '图层 visible 保持 true', 'selfVisible 读回'],
+  code: withStage(`for (let i = 0; i < 5; i += 1) {
+  map.entity.point({ id: 'atlas-visible-' + i, position: at((i - 2) * 0.010, 0, 80), style: { pixelSize: 30, color: ['#5ee8ff', '#ff6ec7', '#ffcf70', '#a78bfa', '#5df2b3'][i], outlineColor: '#ffffff', outlineWidth: 2 } })
 }
-caption('atlas-visible-label-0', 'selfVisible = true', -0.010, -0.008, '#c9f7ff')
-caption('atlas-visible-label-1', 'selfVisible = false · 隐藏', 0, -0.008, '#ffc9e9')
-caption('atlas-visible-label-2', 'selfVisible = true', 0.010, -0.008, '#ffe2a6')
+caption('atlas-visible-label-0', '显示：selfVisible = true', -0.020, -0.008, '#c9f7ff')
+caption('atlas-visible-label-1', '隐藏：selfVisible = false', -0.010, -0.008, '#ffc9e9')
+caption('atlas-visible-label-2', '显示：selfVisible = true', 0, -0.008, '#ffe2a6')
+caption('atlas-visible-label-3', '隐藏：selfVisible = false', 0.010, -0.008, '#ffc9e9')
+caption('atlas-visible-label-4', '显示：selfVisible = true', 0.020, -0.008, '#c9fff0')
 
 map.entity.setSelfVisible('atlas-visible-1', false)
-log('隐藏后的 selfVisible：' + ['0', '1', '2'].map((i) => map.entity.get('atlas-visible-' + i).selfVisible).join(' / '))
+map.entity.setSelfVisible('atlas-visible-3', false)
+log('隐藏后的 selfVisible：' + ['0', '1', '2', '3', '4'].map((i) => map.entity.get('atlas-visible-' + i).selfVisible).join(' / '))
 log('图层 visible 仍为 ' + map.layer.get(map.layer.getMain()).visible + '，同层点数量=' + map.layer.getEntities(map.layer.getMain()).length)`),
 }
 
@@ -325,52 +287,70 @@ const CHANGE_LAYER: MethodSeed = {
   id: 'map.entity.point.changeLayer',
   signature: 'map.entity.changeLayer(id, targetLayerId): void',
   title: '把点移到另一图层',
-  summary: '验证点跨图层迁移后的图层归属、图层对象计数与元数据保留。',
+  summary: '同屏 3 个不同颜色的点，把其中 2 个迁到目标图层，验证图层归属、对象计数与元数据保留。',
   description:
-    '创建“主图层”和“目标图层”，先在主图层放一个点并写入 meta，再调用 changeLayer 把它迁到目标图层。迁移保留 id、position、style 与 meta，只改变 layerId；原图层对象数减一，目标图层加一。',
+    '创建“主图层”和“目标图层”，在主图层放 3 个不同颜色并带 meta 的点，再调用 changeLayer 把第 1、3 个迁到目标图层。迁移保留 id、position、style 与 meta，只改变 layerId；原图层对象数减二，目标图层加二，第 2 个仍留在主图层。',
   returns: 'void。目标图层不存在或 id 不存在时会抛错，原归属不变。',
   params: [
     param('id', 'string', '要迁移的对象 id。', true),
     param('targetLayerId', 'string', '目标图层 id；目标图层必须已存在。', true),
   ],
-  scenarios: ['主图层 → 附加图层', '保留 position / style / meta', '原图层计数减一', '目标图层计数加一'],
+  scenarios: ['主图层 → 附加图层（2 个对象）', '保留 position / style / meta', '未迁移对象留在主图层', '原图层与目标图层计数变化'],
   code: withStage(`const main = map.layer.getMain()
 const target = map.layer.add({ id: 'atlas-target-layer', name: '目标图层' })
-const id = map.entity.point({
+const first = map.entity.point({
   id: 'atlas-migrating-point',
   layerId: main,
-  position: at(0, 0, 120),
+  position: at(-0.014, 0, 120),
   style: { pixelSize: 30, color: '#5ee8ff', outlineColor: '#ffffff', outlineWidth: 3 },
-  meta: { owner: 'move-demo' },
+  meta: { owner: 'move-demo', index: 1 },
+})
+const stay = map.entity.point({
+  id: 'atlas-migrating-point-stay',
+  layerId: main,
+  position: at(0, 0, 120),
+  style: { pixelSize: 30, color: '#ffcf70', outlineColor: '#ffffff', outlineWidth: 3 },
+  meta: { owner: 'move-demo', index: 2 },
+})
+const third = map.entity.point({
+  id: 'atlas-migrating-point-2',
+  layerId: main,
+  position: at(0.014, 0, 120),
+  style: { pixelSize: 30, color: '#a78bfa', outlineColor: '#ffffff', outlineWidth: 3 },
+  meta: { owner: 'move-demo', index: 3 },
 })
 
-log('迁移前 layerId=' + map.entity.get(id).layerId)
-map.entity.changeLayer(id, target)
-const moved = map.entity.get(id)
-log('迁移后 layerId=' + moved.layerId + '，meta=' + JSON.stringify(moved.meta))
+caption('atlas-change-tag', '第 1、3 个迁到目标图层；第 2 个留在主图层，meta 原样保留', 0, -0.012, '#d5f8ff')
+log('迁移前 layerId=' + [first, third].map((id) => map.entity.get(id).layerId).join(' / '))
+map.entity.changeLayer(first, target)
+map.entity.changeLayer(third, target)
+const moved = map.entity.get(first)
+log('迁移后 layerId=' + [first, third].map((id) => map.entity.get(id).layerId).join(' / '))
+log('未迁移对象 layerId=' + map.entity.get(stay).layerId + '，迁移后 meta=' + JSON.stringify(moved.meta))
 log('主图层对象数=' + map.layer.getEntities(main).length + '，目标图层对象数=' + map.layer.getEntities(target).length)
-caption('atlas-change-tag', 'changeLayer → ' + moved.layerId, 0, -0.012, '#d5f8ff')`),
+log('迁移后 style 保持：pixelSize=' + moved.style.pixelSize + '，color=' + moved.style.color)`),
 }
 
 const REMOVE: MethodSeed = {
   id: 'map.entity.point.remove',
   signature: 'map.entity.remove(id): void',
   title: '删除点',
-  summary: '删除一个点并读回 has / get / listByLayer，另一个点保留作为对照。',
+  summary: '同屏 3 个不同颜色的点，删除中间一个并读回 has / get / listByLayer，其余 2 个保留作为对照。',
   description:
-    '创建两个点，记录删除前对象数，然后调用 remove 删除其中一个。删除后 has 为 false、get 返回 null、listByLayer 不再包含该 id；同图层的另一个点保持不变。删除不存在的 id 会抛错，建议先用 has 判断。',
+    '创建 3 个不同颜色的点，记录删除前对象数，然后调用 remove 删除中间一个。删除后 has 为 false、get 返回 null、listByLayer 不再包含该 id；同图层的其余 2 个点保持不变。删除不存在的 id 会抛错，建议先用 has 判断。',
   returns: 'void。返回后注册表、图层引用和 Cesium 原生对象均已移除。',
   params: [param('id', 'string', '要删除的对象 id；不存在时会抛错。', true)],
-  scenarios: ['删除指定点', 'has → false', 'get → null', 'listByLayer 不再包含', '同层其他点保留'],
-  code: withStage(`map.entity.point({ id: 'atlas-remove-keep', position: at(-0.010, 0, 80), style: { pixelSize: 28, color: '#5ee8ff', outlineColor: '#ffffff', outlineWidth: 2 } })
-map.entity.point({ id: 'atlas-remove-drop', position: at(0.010, 0, 80), style: { pixelSize: 28, color: '#ff6ec7', outlineColor: '#ffffff', outlineWidth: 2 } })
+  scenarios: ['删除指定点', 'has → false', 'get → null', 'listByLayer 不再包含', '其余 2 个不同颜色的点保留'],
+  code: withStage(`map.entity.point({ id: 'atlas-remove-keep', position: at(-0.012, 0, 80), style: { pixelSize: 28, color: '#5ee8ff', outlineColor: '#ffffff', outlineWidth: 2 } })
+map.entity.point({ id: 'atlas-remove-drop', position: at(0, 0, 80), style: { pixelSize: 28, color: '#ff6ec7', outlineColor: '#ffffff', outlineWidth: 2 } })
+map.entity.point({ id: 'atlas-remove-keep-2', position: at(0.012, 0, 80), style: { pixelSize: 28, color: '#ffcf70', outlineColor: '#ffffff', outlineWidth: 2 } })
 
 const layerId = map.layer.getMain()
 log('删除前对象数=' + map.layer.getEntities(layerId).length)
 map.entity.remove('atlas-remove-drop')
 log('删除后 has=' + map.entity.has('atlas-remove-drop') + '，get=' + map.entity.get('atlas-remove-drop'))
-log('删除后对象数=' + map.layer.getEntities(layerId).length + '，保留=' + map.entity.has('atlas-remove-keep'))
-caption('atlas-remove-tag', 'remove → has false · get null', 0, -0.012, '#ffc9e9')`),
+log('删除后对象数=' + map.layer.getEntities(layerId).length + '，保留=' + map.entity.has('atlas-remove-keep') + ' / ' + map.entity.has('atlas-remove-keep-2'))
+caption('atlas-remove-tag', '删除中间的点：has 为 false，get 为 null；两侧不同颜色的点保留', 0, -0.012, '#ffc9e9')`),
 }
 
 export const POINT_METHODS: MethodSeed[] = [

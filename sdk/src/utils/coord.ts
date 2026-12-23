@@ -4,7 +4,6 @@ import type {
   LngLatHeight,
   PositionInput,
   TimePositionSample,
-  TimePositionSampleInput,
 } from '../types/public'
 
 function isFiniteNumber(value: unknown): value is number {
@@ -108,5 +107,3 @@ export function normalizeSamples(input: unknown, label = 'samples'): TimePositio
   })
   return result
 }
-
-export type { TimePositionSampleInput }

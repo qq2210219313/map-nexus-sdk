@@ -60,12 +60,6 @@ export function toJsonValue<T = unknown>(value: unknown, label = 'value', seen =
   throw new SerializationError(`${label} 不是可序列化值`)
 }
 
-/** 深拷贝 JSON 数据；用于返回值与内部状态隔离 */
-export function cloneJson<T>(value: T): T {
-  if (value === undefined) return value
-  return toJsonValue<T>(value, 'value')
-}
-
 /** 规范化 meta：undefined 视为未设置；其余必须是 JSON 值并克隆 */
 export function normalizeMeta(meta: unknown, label = 'meta'): unknown {
   if (meta === undefined) return undefined

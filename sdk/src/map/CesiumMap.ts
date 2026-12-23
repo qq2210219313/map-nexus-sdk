@@ -10,13 +10,16 @@ import { PrimitiveManager } from '../entity/PrimitiveManager'
 import { LayerManager } from '../layer/LayerManager'
 import { MouseEventManager } from '../mouse/MouseEventManager'
 import { RawDrawers } from '../raw/RawDrawers'
+import { AtmosphereManager } from '../scene/AtmosphereManager'
 import { CameraManager } from '../scene/CameraManager'
 import { ClockManager } from '../scene/ClockManager'
 import { DataSourceManager } from '../scene/DataSourceManager'
+import { FogManager } from '../scene/FogManager'
 import { ImageryManager } from '../scene/ImageryManager'
 import { LightingManager } from '../scene/LightingManager'
 import { PostProcessManager } from '../scene/PostProcessManager'
 import { SceneEventManager } from '../scene/SceneEventManager'
+import { ShadowManager } from '../scene/ShadowManager'
 import { SkyboxManager } from '../scene/SkyboxManager'
 import { TerrainManager } from '../scene/TerrainManager'
 import { TilesetManager } from '../scene/TilesetManager'
@@ -34,7 +37,6 @@ import type {
   EventHandler,
   EventPayload,
   ExportState,
-  JsonValue,
   LayerRecord,
   MapConfig,
 } from '../types/public'
@@ -96,6 +98,9 @@ export class CesiumMap {
   readonly terrain: TerrainManager
   readonly skybox: SkyboxManager
   readonly lighting: LightingManager
+  readonly atmosphere: AtmosphereManager
+  readonly fog: FogManager
+  readonly shadow: ShadowManager
   readonly postProcess: PostProcessManager
   readonly camera: CameraManager
   readonly clock: ClockManager
@@ -105,7 +110,6 @@ export class CesiumMap {
   private readonly viewer: Cesium.Viewer
   private readonly bus: EventBus
   private readonly config: Config
-  private readonly ids: IdGenerator
   private readonly clientId: string
   private readonly alive: AliveState
   private readonly disposers: Array<() => void>
@@ -118,7 +122,6 @@ export class CesiumMap {
     viewer: Cesium.Viewer
     bus: EventBus
     config: Config
-    ids: IdGenerator
     clientId: string
     alive: AliveState
     layer: LayerManager
@@ -132,7 +135,6 @@ export class CesiumMap {
     this.viewer = init.viewer
     this.bus = init.bus
     this.config = init.config
-    this.ids = init.ids
     this.clientId = init.clientId
     this.alive = init.alive
     this.disposers = init.disposers
@@ -142,7 +144,7 @@ export class CesiumMap {
     this.layer = init.layer
     this.entity = init.entity
     this.primitive = new PrimitiveManager(init.entity, init.bus, this.assertAlive)
-    this.tileset = new TilesetManager(init.entity, init.bus, this.assertAlive)
+    this.tileset = new TilesetManager(init.entity, init.bus, init.viewer, this.assertAlive)
     this.dataSource = init.dataSource
     this.mouseEvent = init.mouseEvent
     this.raw = init.raw
@@ -150,6 +152,9 @@ export class CesiumMap {
     this.terrain = new TerrainManager(init.sceneContext)
     this.skybox = new SkyboxManager(init.sceneContext)
     this.lighting = new LightingManager(init.sceneContext)
+    this.atmosphere = new AtmosphereManager(init.sceneContext)
+    this.fog = new FogManager(init.sceneContext)
+    this.shadow = new ShadowManager(init.sceneContext)
     this.postProcess = new PostProcessManager(init.sceneContext)
     this.camera = new CameraManager(init.sceneContext)
     this.clock = new ClockManager(init.sceneContext)
@@ -221,7 +226,6 @@ export class CesiumMap {
       viewer,
       bus,
       config,
-      ids,
       clientId,
       alive,
       layer,

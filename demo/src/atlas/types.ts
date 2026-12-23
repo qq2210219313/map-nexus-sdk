@@ -1,4 +1,4 @@
-export type DemoTone = 'cyan' | 'violet' | 'amber'
+type DemoTone = 'cyan' | 'violet' | 'amber'
 
 /** 一个入参（含嵌套字段）的展示模型。 */
 export interface ParamDoc {
@@ -77,19 +77,15 @@ export interface DemoMethod extends MethodSeed {
   moduleLabel: string
   groupId?: string
   groupAccess?: string
-  groupLabel?: string
-  groupIndex?: string
 }
 
 export interface DemoGroup extends Omit<EntityGroupSeed, 'methods'> {
   id: string
-  index: string
   methods: DemoMethod[]
 }
 
 export interface DemoModule extends Omit<ModuleSeed, 'groups' | 'methods'> {
   id: string
-  index: string
   methods: DemoMethod[]
   groups: DemoGroup[]
   methodCount: number
@@ -98,5 +94,4 @@ export interface DemoModule extends Omit<ModuleSeed, 'groups' | 'methods'> {
 export interface DemoCategory extends Omit<CategorySeed, 'modules'> {
   index: string
   modules: DemoModule[]
-  methodCount: number
 }
