@@ -63,7 +63,7 @@
 
 ## 5. 工作区结构（2026-12-18）
 
-为隔离 SDK 包与演示工程，仓库改为 pnpm workspace：
+为隔离 SDK 包与演示工程，仓库改为 npm workspaces（2026-12-24 由 pnpm workspace 迁移）：
 
 ```text
 nexus/
@@ -71,7 +71,7 @@ nexus/
 ├─ demo/       # 独立 Vite 演示工程，依赖 workspace 的 xingshu-sdk
 ├─ docs/       # 决策文档与原始设计文档（docs/design）
 ├─ scripts/    # 工作区任务编排
-├─ package.json / pnpm-workspace.yaml
+├─ package.json / package-lock.json
 └─ README.md
 ```
 
@@ -79,7 +79,7 @@ nexus/
 - Demo 开发模式 alias 到 `sdk/src` 以便热更新；构建模式使用 `sdk/dist` 产物，验证真实打包结果。
 - Cesium 静态资源只在 `sdk/cesium-static` 存放一份：Demo dev 通过 Vite 中间件读取，build 时复制到 `demo/dist/cesium-static`。
 - 原 `examples/basic.html` 由 `demo/` 取代；打包链路验证页移入 `sdk/tests/browser/packaging/`。
-- 根目录脚本通过 pnpm workspace 编排：`pnpm dev` / `pnpm build` / `pnpm test:all` 等。
+- 根目录脚本通过 npm workspaces 编排：`npm run dev` / `npm run build` / `npm run test:all` 等。
 
 ## 6. 初始化地图向导（2026-12-21）
 
@@ -89,14 +89,14 @@ nexus/
 - **预设**：当前演示、常用官方工具、性能优先、离线纯色地球。预设只修改草稿，不自动销毁地图；用户显式点击「应用并重新初始化」才生效。
 - **安全重建**：校验失败原地提示并禁用应用，不碰当前地图。进入重建后先销毁旧 Viewer 再按新配置创建；若新 Viewer 创建失败，用上一次已应用配置恢复并保留失败草稿，错误同时写入状态栏与 RUN OUTPUT。
 - **视图**：初始化模式拥有独立的「初始化」页签；配置视图下地图 DOM 仍保持挂载与尺寸（仅视觉隐藏），确保能在同一容器中重新创建 Viewer。开启官方控件时通过 Demo CSS 将其放到舞台标题 / 底部统计之外的可点击区域。
-- **验收**：`demo/scripts/smoke.mjs` 更新为 5 分类 / 18 模块 / 112 条目并跳过向导本身的全量代码执行；新增 `demo/scripts/check-init.mjs` 覆盖展示完整性、只读代码、预设、校验、重建、回滚、极简预设，接入 `pnpm check:init` 与 `test:demo` / `test:all`。
+- **验收**：`demo/scripts/smoke.mjs` 更新为 5 分类 / 18 模块 / 112 条目并跳过向导本身的全量代码执行；新增 `demo/scripts/check-init.mjs` 覆盖展示完整性、只读代码、预设、校验、重建、回滚、极简预设，接入 `npm run check:init` 与 `npm run test:demo` / `npm run test:all`。
 
 ## 7. 初始化体验修复与默认数据源（2026-12-22）
 
 - **配置页卡顿**：根因是配置 / 表单页覆盖地图后，Cesium 默认渲染循环仍在不可见的 WebGL 画布里连续满帧重绘。`main.ts` 新增 `syncViewerRenderLoop()`：仅 `viewMode === 'map'` 时开启默认循环，配置与表单页签暂停；用户主动设置 `useDefaultRenderLoop: false` 时不会被强制恢复。
 - **初始化后黑屏**：重建后相机原本仍是 12 km 近景，示例底板又被暗化，空地图只剩近乎黑色的星球。现在应用成功自动回到地图页并切到 105°E / 30°N、18000 km 的全球俯视（`INIT_GLOBE_VIEW`）；纯地球视图不再压暗影像，并用 `#1c5f91` 的 Globe.baseColor 作为瓦片加载期间的兜底。新 Viewer 仅有默认主图层，业务对象数为 0，不绘制任何点或示例底板。
 - **默认地址集中到 public/config.js**：新增 `window.DEMO_CONFIG`，包含 `tile`（默认底图，支持 `tms` / `url`，默认随 SDK 的离线 NaturalEarthII TMS）、`elevation`（与 SDK `TerrainSetOptions` 同形，默认 `ellipsoid`）、`sampleTiles.primary/alternate`（影像示例）、`tilesetUrl`、`modelUrl`、`skyboxBaseUrl`。`index.html` 在 Demo 模块前加载该文件，构建时原样复制到 `dist/config.js`。
-- **统一注入**：新增 `src/map-config.ts` 的 `createDemoMap()`：未显式关闭底图时用 `config.js > tile` 创建 `Cesium.ImageryLayer` 作为 `viewerOptions.baseLayer`；未传自定义地形时通过 `map.terrain.set(config.js > elevation)` 应用默认高程。初始创建、初始化向导重建、失败回滚后的恢复都通过这个函数，影像 / tileset / 模型 / 天空盒示例的代码与示例入参也读取同一份配置。Demo 增加直接依赖 `cesium@1.148.1`（与 SDK 同版本，pnpm 去重到同一包）。
+- **统一注入**：新增 `src/map-config.ts` 的 `createDemoMap()`：未显式关闭底图时用 `config.js > tile` 创建 `Cesium.ImageryLayer` 作为 `viewerOptions.baseLayer`；未传自定义地形时通过 `map.terrain.set(config.js > elevation)` 应用默认高程。初始创建、初始化向导重建、失败回滚后的恢复都通过这个函数，影像 / tileset / 模型 / 天空盒示例的代码与示例入参也读取同一份配置。Demo 增加直接依赖 `cesium@1.148.1`（与 SDK 同版本，npm 去重到同一包）。
 - **验收**：`check-init.mjs` 增加 `config.js` 生效、配置页渲染循环暂停、应用后恢复地图页 / 纯地球 0 对象 / 全球相机 / 底图亮度 / 兜底颜色断言，并截图 `demo/artifacts/init-pure-globe.png`。
 
 ## 8. 默认进入初始化地图与切换重建（2026-12-22）
@@ -151,3 +151,9 @@ nexus/
 - **原生内置后处理**：新增 `PostProcessManager.setBuiltin` / `getBuiltin`，映射 `scene.postProcessStages.fxaa.enabled`、`bloom.enabled` 与 `uniforms`、`ambientOcclusion.enabled` 与 `uniforms`、`tonemapper`、`exposure`，以及 `scene.highDynamicRange`。内置效果是集合上的固定单例，不进入 `add/get/list/remove` 自定义 stage 列表。`hdr:true` 在当前上下文 `highDynamicRangeSupported=false` 时于写入前抛错；HDR 关闭时色调映射和曝光无视觉变化。枚举改成 SDK 小驼峰值（`pbrNeutral` / `aces` / `filmic` / `reinhard` / `modifiedReinhard`）。执行顺序由 Cesium 固定为 HBAO → Bloom → HDR 色调映射 → 自定义 stage → FXAA，不提供 `order` / `priority`；首版不附带自研暗角 / 胶片颗粒等滤镜预设。
 - **文档与示例**：`sdk/README.md` 增补入口、映射、限制与示例；Demo atlas 新增 `map.atmosphere` / `map.fog` / `map.shadow` 各 3 个方法以及 `map.postProcess.getBuiltin` / `setBuiltin`，总计 21 个模块、376 个方法条目（375 条可运行示例 + 1 个初始化向导）；初始化能力清单同步增加。
 - **验收**：`core.test.ts` 覆盖四套入口的对象形状、未知字段、类型、范围和嵌套校验；`typed-api.ts` 覆盖新方法、枚举与错误字段；`core-checks.mjs` 新增真实 Cesium 映射验收，覆盖三组大气读回、局部更新与原生 `getViewer()` 修改读回，雾 / 阴影字段和局部更新，内置后处理 stage 与 uniforms、HDR 支持分支、校验失败不改旧值、自定义列表隔离、四类事件以及不进入 `onChange`。原有地形夸张和同步验收继续通过。
+
+## 13. 包管理器迁移为 npm workspaces（2026-12-24）
+
+- **配置**：根 `package.json` 增加 `workspaces: ["sdk", "demo"]`；Demo 对 SDK 的依赖由 `workspace:*` 改为 `*`。删除 `pnpm-workspace.yaml`、`pnpm-lock.yaml`，改用 `package-lock.json`。
+- **安装布局**：npm 默认把依赖提升到根 `node_modules`，`sdk/` 与 `demo/` 下不再有独立的 `node_modules`。新增 `scripts/deps.mjs` 从 workspace 向上解析依赖，`scripts/workspace.mjs` 与 `sdk/scripts/*` 统一通过它定位 tsc / vitest / tsup / vite / cesium，兼容提升与嵌套布局。
+- **命令**：仓库根统一使用 `npm install`、`npm run dev`、`npm run build:sdk`、`npm run test:all` 等；需要单独执行 SDK 脚本时使用 `npm run <script> --workspace xingshu-sdk`。

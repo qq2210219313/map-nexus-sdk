@@ -22,7 +22,7 @@
     "@lezer/common": "1.5.7",
     "cesium": "1.148.1",
     "codemirror": "^6.0.2",
-    "xingshu-sdk": "workspace:*"
+    "xingshu-sdk": "*"
   },
   "devDependencies": {
     "@types/node": "24.19.5",

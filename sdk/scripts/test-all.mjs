@@ -1,13 +1,14 @@
 /** 依次执行：类型检查 → 单元测试 → 构建 → 产物校验 → 浏览器验收 */
 import { spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
+import { resolveDependency } from '../../scripts/deps.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const steps = [
-  ['类型检查', ['node_modules/typescript/bin/tsc', '--noEmit']],
-  ['单元测试', ['node_modules/vitest/vitest.mjs', 'run']],
+  ['类型检查', [resolveDependency(root, 'typescript', 'bin', 'tsc'), '--noEmit']],
+  ['单元测试', [resolveDependency(root, 'vitest', 'vitest.mjs'), 'run']],
   ['清理', ['scripts/clean.mjs']],
-  ['构建', ['node_modules/tsup/dist/cli-default.js']],
+  ['构建', [resolveDependency(root, 'tsup', 'dist', 'cli-default.js')]],
   ['复制 Cesium 静态资源', ['scripts/copy-cesium-static.mjs']],
   ['产物校验', ['scripts/verify-m0.mjs']],
   ['打包链路浏览器验收', ['scripts/smoke-browser.mjs']],

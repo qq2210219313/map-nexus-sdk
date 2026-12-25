@@ -1,7 +1,7 @@
 /**
  * 「初始化地图」向导专项验收：
  * 菜单顺序 → 56 个字段全展示 → 只读代码 → 预设 / 校验 → 应用重建 → 失败回滚 → 极简预设。
- * 运行前需要 demo/dist（pnpm build:demo）。
+ * 运行前需要 demo/dist（npm run build:demo）。
  */
 import { existsSync, mkdirSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -16,7 +16,7 @@ const port = Number(process.env.CHECK_PORT || 4175)
 const SKIP_APPLY = process.env.CHECK_INIT_APPLY === '0'
 
 if (!existsSync(join(distDir, 'index.html'))) {
-  console.error('未找到 demo/dist，请先执行 pnpm build:demo')
+  console.error('未找到 demo/dist，请先执行 npm run build:demo')
   process.exit(1)
 }
 

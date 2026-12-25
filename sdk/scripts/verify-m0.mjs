@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { resolveDependency } from '../../scripts/deps.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const errors = []
@@ -52,7 +53,7 @@ for (const dir of ['Workers', 'Assets', 'ThirdParty', 'Widgets']) {
 check('Widgets/widgets.css', () => mustExist(resolve(root, 'cesium-static/Widgets/widgets.css')))
 check('静态资源版本清单', () => {
   const manifest = JSON.parse(readFileSync(resolve(root, 'cesium-static/manifest.json'), 'utf8'))
-  const cesiumVersion = JSON.parse(readFileSync(resolve(root, 'node_modules/cesium/package.json'), 'utf8')).version
+  const cesiumVersion = JSON.parse(readFileSync(resolveDependency(root, 'cesium', 'package.json'), 'utf8')).version
   if (manifest.cesiumVersion !== cesiumVersion) {
     throw new Error(`manifest 版本 ${manifest.cesiumVersion} 与已安装 Cesium ${cesiumVersion} 不一致`)
   }

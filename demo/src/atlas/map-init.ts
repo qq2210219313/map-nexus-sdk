@@ -601,7 +601,7 @@ const VIEWER_PARAM_KEYS = [
   'msaaSamples',
 ] as const satisfies readonly ViewerOptionKey[]
 
-// 编译期兜底：Cesium 升级后若 Viewer 新增了选项而这里没补文档，pnpm typecheck 会直接报错。
+// 编译期兜底：Cesium 升级后若 Viewer 新增了选项而这里没补文档，npm run typecheck 会直接报错。
 type MissingViewerOption = Exclude<ViewerOptionKey, (typeof VIEWER_PARAM_KEYS)[number]>
 type MissingConfigKey = Exclude<ConfigKey, 'maxEntitiesPerLayer' | 'maxLayers' | 'visibilitySwitchThresholdMs' | 'cameraChangeThrottleMs' | 'clockChangeThrottleMs'>
 export const INIT_GROUPS: readonly InitGroupDef[] = [

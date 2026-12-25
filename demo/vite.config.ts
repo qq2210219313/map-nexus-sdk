@@ -71,7 +71,7 @@ function cesiumStaticPlugin(): Plugin {
     },
     configureServer(server) {
       if (!existsSync(cesiumStaticDir)) {
-        server.config.logger.warn('[xingshu-demo] 未找到 sdk/cesium-static，请先执行 pnpm build:sdk')
+        server.config.logger.warn('[xingshu-demo] 未找到 sdk/cesium-static，请先执行 npm run build:sdk')
       }
       server.middlewares.use(middleware)
     },
@@ -88,7 +88,7 @@ function cesiumStaticPlugin(): Plugin {
     closeBundle() {
       if (!isBuild) return
       if (!existsSync(cesiumStaticDir)) {
-        throw new Error('未找到 sdk/cesium-static，请先执行 pnpm build:sdk')
+        throw new Error('未找到 sdk/cesium-static，请先执行 npm run build:sdk')
       }
       cpSync(cesiumStaticDir, resolve(demoRoot, 'dist/cesium-static'), { recursive: true })
     },

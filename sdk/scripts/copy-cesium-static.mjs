@@ -1,8 +1,9 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { resolveDependency } from '../../scripts/deps.mjs'
 
 const root = resolve(import.meta.dirname, '..')
-const cesiumBuild = resolve(root, 'node_modules/cesium/Build/Cesium')
+const cesiumBuild = resolveDependency(root, 'cesium', 'Build', 'Cesium')
 const target = resolve(root, 'cesium-static')
 const requiredDirs = ['Workers', 'Assets', 'ThirdParty', 'Widgets']
 
@@ -42,12 +43,12 @@ if (!existsSync(resolve(target, 'Widgets/widgets.css'))) {
 }
 
 // 保留 Cesium 的许可证文件
-const license = resolve(root, 'node_modules/cesium/LICENSE.md')
+const license = resolveDependency(root, 'cesium', 'LICENSE.md')
 if (existsSync(license)) {
   cpSync(license, resolve(target, 'LICENSE.md'))
 }
 
-const version = JSON.parse(readFileSync(resolve(root, 'node_modules/cesium/package.json'), 'utf8')).version
+const version = JSON.parse(readFileSync(resolveDependency(root, 'cesium', 'package.json'), 'utf8')).version
 writeFileSync(
   resolve(target, 'manifest.json'),
   JSON.stringify({ cesiumVersion: version, generatedAt: new Date().toISOString() }, null, 2) + '\n',

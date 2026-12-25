@@ -168,7 +168,7 @@ map.mouseEvent.leftClick((event) => {
 // map.destroy()
 ```
 
-更多交互示例见仓库根目录的 `demo/` 演示工程（在仓库根执行 `pnpm dev`）；打包链路用例见 `tests/browser/packaging/`。
+更多交互示例见仓库根目录的 `demo/` 演示工程（在仓库根执行 `npm run dev`）；打包链路用例见 `tests/browser/packaging/`。
 
 ---
 
@@ -590,7 +590,7 @@ interface ChangeMessage {
 
 ## 八、开发与测试
 
-本包位于 monorepo 的 `sdk/` 目录，也可以从仓库根通过 `pnpm --filter xingshu-sdk <script>` 执行。以下命令在 `sdk/` 目录下执行：
+本包位于 monorepo 的 `sdk/` 目录，也可以从仓库根通过 `npm run <script> --workspace xingshu-sdk` 执行。以下命令在 `sdk/` 目录下执行：
 
 ```bash
 npm run typecheck       # TypeScript 严格检查

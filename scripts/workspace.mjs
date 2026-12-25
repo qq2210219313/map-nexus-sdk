@@ -1,10 +1,11 @@
 /**
- * 工作区脚本编排（不依赖 pnpm 在 PATH 中，跨平台可用）：
+ * 工作区脚本编排（不依赖全局 npm 命令在 PATH 中，跨平台可用）：
  *   node scripts/workspace.mjs <task>
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { resolveDependency } from './deps.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const sdkDir = resolve(root, 'sdk')
@@ -20,11 +21,11 @@ function run(label, args, cwd) {
 }
 
 function sdkTypecheck() {
-  run('SDK 类型检查', ['node_modules/typescript/bin/tsc', '--noEmit'], sdkDir)
+  run('SDK 类型检查', [resolveDependency(sdkDir, 'typescript', 'bin', 'tsc'), '--noEmit'], sdkDir)
 }
 
 function sdkUnit() {
-  run('SDK 单元测试', ['node_modules/vitest/vitest.mjs', 'run'], sdkDir)
+  run('SDK 单元测试', [resolveDependency(sdkDir, 'vitest', 'vitest.mjs'), 'run'], sdkDir)
 }
 
 function sdkBuild() {
@@ -36,12 +37,12 @@ function sdkTestAll() {
 }
 
 function demoTypecheck() {
-  run('Demo 类型检查', ['node_modules/typescript/bin/tsc', '--noEmit'], demoDir)
+  run('Demo 类型检查', [resolveDependency(demoDir, 'typescript', 'bin', 'tsc'), '--noEmit'], demoDir)
 }
 
 function demoBuild() {
   demoTypecheck()
-  run('构建 Demo', ['node_modules/vite/bin/vite.js', 'build'], demoDir)
+  run('构建 Demo', [resolveDependency(demoDir, 'vite', 'bin', 'vite.js'), 'build'], demoDir)
 }
 
 function demoSmoke() {
@@ -80,7 +81,7 @@ const task = process.argv[2]
 switch (task) {
   case 'dev':
     sdkBuild()
-    run('启动 Demo 开发服务', ['node_modules/vite/bin/vite.js'], demoDir)
+    run('启动 Demo 开发服务', [resolveDependency(demoDir, 'vite', 'bin', 'vite.js')], demoDir)
     break
   case 'build':
     sdkBuild()
@@ -96,7 +97,7 @@ switch (task) {
   case 'preview':
     ensureSdkBuilt()
     ensureDemoBuilt()
-    run('预览 Demo 构建产物', ['node_modules/vite/bin/vite.js', 'preview'], demoDir)
+    run('预览 Demo 构建产物', [resolveDependency(demoDir, 'vite', 'bin', 'vite.js'), 'preview'], demoDir)
     break
   case 'typecheck':
     sdkTypecheck()

@@ -159,19 +159,19 @@
 
 ```bash
 # 仓库根目录执行
-pnpm install
-pnpm build:sdk   # 首次需要生成 SDK 产物与 sdk/cesium-static
-pnpm dev         # http://127.0.0.1:5173/
+npm install
+npm run build:sdk   # 首次需要生成 SDK 产物与 sdk/cesium-static
+npm run dev         # http://127.0.0.1:5173/
 ```
 
 开发模式下 Vite 将 `xingshu-sdk` alias 到 `../sdk/src/index.ts`，修改 SDK 源码会直接热更新。生产构建与部署走 SDK 的包产物：
 
 ```bash
-pnpm build:demo  # 生成 demo/dist（含 cesium-static 和 public 示例资源）
-pnpm preview     # http://127.0.0.1:4173/
+npm run build:demo  # 生成 demo/dist（含 cesium-static 和 public 示例资源）
+npm run preview     # http://127.0.0.1:4173/
 ```
 
-如果环境里没有全局 `pnpm`，可用仓库自带的脚本：
+也可以直接用 Node 运行仓库自带的脚本（需先安装依赖）：
 
 ```bash
 node scripts/workspace.mjs build:demo

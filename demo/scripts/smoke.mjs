@@ -15,7 +15,7 @@ const RUN_ALL = process.env.SMOKE_RUN_ALL !== '0'
 const ONLY = (process.env.SMOKE_ONLY ?? '').split(',').map((item) => item.trim()).filter(Boolean)
 
 if (!existsSync(join(distDir, 'index.html'))) {
-  console.error('未找到 demo/dist，请先执行 pnpm build:demo')
+  console.error('未找到 demo/dist，请先执行 npm run build:demo')
   process.exit(1)
 }
 
